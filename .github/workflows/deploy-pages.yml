@@ -14,12 +14,8 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
-env:
-  HAS_CONFIG: ${{ secrets.VITE_SUPABASE_URL != '' }}
-
 jobs:
   build:
-    if: env.HAS_CONFIG == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,12 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build production bundle (public base path)
-        run: |
-          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "::error::Build config missing: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY repository secrets."
-            exit 1
-          fi
-          npm run build
+        run: npm run build
         env:
           VITE_BASE: /talkmora/
           VITE_PUBLIC_APP_URL: https://sizakhan0.github.io/talkmora

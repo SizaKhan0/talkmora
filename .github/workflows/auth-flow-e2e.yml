@@ -10,14 +10,16 @@ on:
 permissions:
   contents: read
 
-env:
-  HAS_CONFIG: ${{ secrets.VITE_SUPABASE_URL != '' }}
-
 jobs:
   e2e:
-    if: env.HAS_CONFIG == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Require build config (repository secrets)
+        run: |
+          if [ -z "${{ secrets.VITE_SUPABASE_URL }}" ] || [ -z "${{ secrets.VITE_SUPABASE_ANON_KEY }}" ]; then
+            echo "::error::Repository secrets VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set (Settings -> Secrets and variables -> Actions). Add them, then re-run this workflow."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
