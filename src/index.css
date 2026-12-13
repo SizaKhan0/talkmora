@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light theme tokens */
+    --tm-bg: 248 250 252;
+    --tm-surface: 255 255 255;
+    --tm-raised: 255 255 255;
+    --tm-sunken: 241 245 249;
+    --tm-line: 226 232 240;
+    --tm-ink: 15 23 42;
+    --tm-ink-secondary: 71 85 105;
+    --tm-ink-muted: 148 163 184;
+    --tm-primary: 99 102 241;
+    --tm-primary-strong: 79 70 229;
+    --tm-primary-fg: 255 255 255;
+    --tm-accent: 8 145 178;
+    --tm-success: 5 150 105;
+    --tm-warning: 217 119 6;
+    --tm-danger: 225 29 72;
+
+    color-scheme: light;
+  }
+
+  .dark {
+    /* Dark theme tokens */
+    --tm-bg: 2 6 23;
+    --tm-surface: 15 23 42;
+    --tm-raised: 30 41 59;
+    --tm-sunken: 2 6 23;
+    --tm-line: 51 65 85;
+    --tm-ink: 241 245 249;
+    --tm-ink-secondary: 203 213 225;
+    --tm-ink-muted: 100 116 139;
+    --tm-primary: 129 140 248;
+    --tm-primary-strong: 99 102 241;
+    --tm-primary-fg: 255 255 255;
+    --tm-accent: 34 211 238;
+    --tm-success: 52 211 153;
+    --tm-warning: 251 191 36;
+    --tm-danger: 251 113 133;
+
+    color-scheme: dark;
+  }
+
+  html {
+    @apply scroll-smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  ::selection {
+    @apply bg-primary/20 text-ink;
+  }
+
+  /* Slim, subtle scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--tm-ink-muted) / 0.35) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgb(var(--tm-ink-muted) / 0.35);
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .tm-card {
+    @apply rounded-2xl border border-line bg-surface shadow-soft;
+  }
+
+  .tm-focus {
+    @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-primary/60;
+  }
+}
+
+@layer utilities {
+  .tm-gradient-brand {
+    background-image: linear-gradient(135deg, #6366f1 0%, #8b5cf6 45%, #22d3ee 100%);
+  }
+
+  .tm-gradient-text {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(120deg, #6366f1, #8b5cf6 50%, #22d3ee);
+  }
+
+  .tm-noise {
+    background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
