@@ -237,12 +237,21 @@ create policy "members send own messages"
 drop policy if exists "senders update own messages" on public.messages;
 create policy "senders update own messages"
   on public.messages for update to authenticated
-  using (sender_id = (select auth.uid()))
-  with check (sender_id = (select auth.uid()));
+  using (
+    sender_id = (select auth.uid())
+    and private.is_conversation_member(conversation_id)
+  )
+  with check (
+    sender_id = (select auth.uid())
+    and private.is_conversation_member(conversation_id)
+  );
 drop policy if exists "senders delete own messages" on public.messages;
 create policy "senders delete own messages"
   on public.messages for delete to authenticated
-  using (sender_id = (select auth.uid()));
+  using (
+    sender_id = (select auth.uid())
+    and private.is_conversation_member(conversation_id)
+  );
 
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update on public.user_settings to authenticated;
