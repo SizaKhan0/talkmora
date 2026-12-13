@@ -139,13 +139,13 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.conversation_members cm
     where cm.conversation_id = target_conversation_id
       and cm.user_id = (select auth.uid())
   );
-$;
+$$;
 
 create or replace function private.is_conversation_creator(target_conversation_id uuid)
 returns boolean
@@ -153,13 +153,13 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.conversations c
     where c.id = target_conversation_id
       and c.created_by = (select auth.uid())
   );
-$;
+$$;
 
 revoke all on function private.is_conversation_member(uuid) from public;
 revoke all on function private.is_conversation_creator(uuid) from public;
