@@ -54,6 +54,11 @@ interface AuthContextValue {
   profileLoading: boolean
   signUp: (email: string, password: string, displayName: string) => Promise<AuthError | SignUpResult>
   signIn: (email: string, password: string) => Promise<AuthError | null>
+  sendEmailOtp: (email: string, displayName?: string) => Promise<AuthError | null>
+  sendPhoneOtp: (phone: string, displayName?: string) => Promise<AuthError | null>
+  verifyEmailOtp: (email: string, token: string) => Promise<AuthError | null>
+  verifyPhoneOtp: (phone: string, token: string) => Promise<AuthError | null>
+  signInWithGoogle: () => Promise<AuthError | null>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<AuthError | null>
   updatePassword: (newPassword: string) => Promise<AuthError | null>
@@ -163,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (user) {
         void loadProfile(
           user.id,
-          (user.user_metadata?.display_name as string | undefined) ?? user.email?.split('@')[0],
+          (user.user_metadata?.display_name as string | undefined) ?? (user.user_metadata?.full_name as string | undefined) ?? (user.user_metadata?.name as string | undefined) ?? user.email?.split('@')[0] ?? user.phone,
         )
       }
     }).catch(() => {
@@ -179,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (nextUser) {
         void loadProfile(
           nextUser.id,
-          (nextUser.user_metadata?.display_name as string | undefined) ?? nextUser.email?.split('@')[0],
+          (nextUser.user_metadata?.display_name as string | undefined) ?? (nextUser.user_metadata?.full_name as string | undefined) ?? (nextUser.user_metadata?.name as string | undefined) ?? nextUser.email?.split('@')[0] ?? nextUser.phone,
         )
       } else {
         setProfile(null)
@@ -215,6 +220,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback<AuthContextValue['signIn']>(async (email, password) => {
     if (!supabase) return { message: 'Supabase is not configured.' }
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const sendEmailOtp = useCallback<AuthContextValue['sendEmailOtp']>(async (email, displayName) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: {
+        shouldCreateUser: true,
+        data: displayName?.trim() ? { display_name: displayName.trim() } : undefined,
+      },
+    })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const sendPhoneOtp = useCallback<AuthContextValue['sendPhoneOtp']>(async (phone, displayName) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const normalizedPhone = phone.replace(/[\\s()-]/g, '')
+    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+      return { message: 'Enter your phone number with country code, for example +8801XXXXXXXXX.' }
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      phone: normalizedPhone,
+      options: {
+        shouldCreateUser: true,
+        data: displayName?.trim() ? { display_name: displayName.trim() } : undefined,
+      },
+    })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const verifyEmailOtp = useCallback<AuthContextValue['verifyEmailOtp']>(async (email, token) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: token.trim(),
+      type: 'email',
+    })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const verifyPhoneOtp = useCallback<AuthContextValue['verifyPhoneOtp']>(async (phone, token) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const normalizedPhone = phone.replace(/[\\s()-]/g, '')
+    const { error } = await supabase.auth.verifyOtp({
+      phone: normalizedPhone,
+      token: token.trim(),
+      type: 'sms',
+    })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const signInWithGoogle = useCallback<AuthContextValue['signInWithGoogle']>(async () => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${publicAppOrigin()}/` },
+    })
     return error ? { message: friendlyError(error) } : null
   }, [])
 
@@ -273,13 +336,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileLoading,
       signUp,
       signIn,
+      sendEmailOtp,
+      sendPhoneOtp,
+      verifyEmailOtp,
+      verifyPhoneOtp,
+      signInWithGoogle,
       signOut,
       resetPassword,
       updatePassword,
       updateProfile,
       refreshProfile,
     }),
-    [initialized, session, profile, profileLoading, signUp, signIn, signOut, resetPassword, updatePassword, updateProfile, refreshProfile],
+    [initialized, session, profile, profileLoading, signUp, signIn, sendEmailOtp, sendPhoneOtp, verifyEmailOtp, verifyPhoneOtp, signInWithGoogle, signOut, resetPassword, updatePassword, updateProfile, refreshProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
