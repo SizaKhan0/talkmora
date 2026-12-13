@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, LogOut, Moon, Settings as SettingsIcon, Sun, UserRound, Users, MoreVertical } from 'lucide-react'
+import { ChevronDown, LogIn, LogOut, Moon, Settings as SettingsIcon, Sun, UserPlus, UserRound, Users, MoreVertical } from 'lucide-react'
 import { currentUser } from '../../lib/demo-data'
 import { useAuth } from '../../lib/auth'
 import { useTheme } from '../../lib/theme'
@@ -60,6 +60,7 @@ export function UserControls({ className }: { className?: string }) {
 
 function OptionsMenu() {
   const { handleSignOut } = useDisplayUser()
+  const { mode } = useAuth()
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
@@ -110,15 +111,38 @@ function OptionsMenu() {
               setOpen(false)
             }}
           />
-          <div className="my-1.5 border-t border-line" />
-          <MenuItem
-            icon={<LogOut className="h-4 w-4 text-danger" />}
-            label={<span className="text-danger">Sign out</span>}
-            onClick={() => {
-              setOpen(false)
-              void handleSignOut()
-            }}
-          />
+          {mode === 'demo' ? (
+            <>
+              <MenuItem
+                icon={<LogIn className="h-4 w-4" />}
+                label="Sign in"
+                onClick={() => {
+                  navigate('/login')
+                  setOpen(false)
+                }}
+              />
+              <MenuItem
+                icon={<UserPlus className="h-4 w-4" />}
+                label="Create account"
+                onClick={() => {
+                  navigate('/register')
+                  setOpen(false)
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <div className="my-1.5 border-t border-line" />
+              <MenuItem
+                icon={<LogOut className="h-4 w-4 text-danger" />}
+                label={<span className="text-danger">Sign out</span>}
+                onClick={() => {
+                  setOpen(false)
+                  void handleSignOut()
+                }}
+              />
+            </>
+          )}
         </div>
       ) : null}
     </div>
@@ -149,6 +173,7 @@ function MenuItem({
 /** Small helper used in the sidebar user chip. */
 export function UserChipMenu({ onNavigate }: { onNavigate: (to: string) => void }) {
   const { displayName, photo, handleSignOut } = useDisplayUser()
+  const { mode } = useAuth()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -197,15 +222,38 @@ export function UserChipMenu({ onNavigate }: { onNavigate: (to: string) => void 
               setOpen(false)
             }}
           />
-          <div className="my-1.5 border-t border-line" />
-          <MenuItem
-            icon={<LogOut className="h-4 w-4 text-danger" />}
-            label={<span className="text-danger">Sign out</span>}
-            onClick={() => {
-              setOpen(false)
-              void handleSignOut()
-            }}
-          />
+          {mode === 'demo' ? (
+            <>
+              <MenuItem
+                icon={<LogIn className="h-4 w-4" />}
+                label="Sign in"
+                onClick={() => {
+                  onNavigate('/login')
+                  setOpen(false)
+                }}
+              />
+              <MenuItem
+                icon={<UserPlus className="h-4 w-4" />}
+                label="Create account"
+                onClick={() => {
+                  onNavigate('/register')
+                  setOpen(false)
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <div className="my-1.5 border-t border-line" />
+              <MenuItem
+                icon={<LogOut className="h-4 w-4 text-danger" />}
+                label={<span className="text-danger">Sign out</span>}
+                onClick={() => {
+                  setOpen(false)
+                  void handleSignOut()
+                }}
+              />
+            </>
+          )}
         </div>
       ) : null}
     </div>
