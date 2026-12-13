@@ -237,8 +237,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const sendPhoneOtp = useCallback<AuthContextValue['sendPhoneOtp']>(async (phone, displayName) => {
     if (!supabase) return { message: 'Supabase is not configured.' }
-    const normalizedPhone = phone.replace(/[\\s()-]/g, '')
-    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+    const normalizedPhone = phone.replace(/[\s()-]/g, '')
+    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       return { message: 'Enter your phone number with country code, for example +8801XXXXXXXXX.' }
     }
     const { error } = await supabase.auth.signInWithOtp({
@@ -263,7 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyPhoneOtp = useCallback<AuthContextValue['verifyPhoneOtp']>(async (phone, token) => {
     if (!supabase) return { message: 'Supabase is not configured.' }
-    const normalizedPhone = phone.replace(/[\\s()-]/g, '')
+    const normalizedPhone = phone.replace(/[\s()-]/g, '')
     const { error } = await supabase.auth.verifyOtp({
       phone: normalizedPhone,
       token: token.trim(),
