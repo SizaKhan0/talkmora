@@ -99,7 +99,12 @@ function friendlyError(error: { message?: string } | null): string {
     return 'Password must include at least one lowercase letter, one uppercase letter, and one number.'
   }
   if (/email not confirmed/i.test(message)) return 'Please confirm your email first — check your inbox.'
-  if (/rate limit/i.test(message)) return 'Too many attempts. Please wait a moment and try again.'
+  // Never expose raw provider throttling text in the product UI. Supabase still
+  // enforces its abuse-prevention limits; this copy stays calm and avoids
+  // encouraging repeated requests that would extend the cooldown.
+  if (/rate.?limit|too many requests|over_email_send_rate_limit|email rate limit exceeded/i.test(message)) {
+    return 'We could not complete this request right now. If you already requested an email, please check your inbox before trying again.'
+  }
   if (/duplicate key value/i.test(message)) return 'That username is already taken.'
   return message
 }
