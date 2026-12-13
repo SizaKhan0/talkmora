@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Loader2, Mail, Lock } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { isSupabaseConfigured } from '../../lib/supabase'
@@ -12,12 +12,15 @@ export function Login() {
   const { signIn, mode } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(
+    searchParams.get('verified') === '1' ? 'Your email is verified. You can now sign in.' : null,
+  )
   const [loading, setLoading] = useState(false)
 
   async function onSubmit(event: React.FormEvent) {
