@@ -1,10 +1,10 @@
 name: Auth flow E2E
 
-# Real end-to-end authentication test against the live Supabase project and a
-# temporary inbox: signup → confirmation email → verify redirect → login →
-# logout → forgot password → recovery email → reset redirect → password reset
-# → login with the new password. Uses only the publishable key (RLS-safe).
+# One-off push trigger for the live verification run; return to manual dispatch
+# after this test. Uses only the public publishable key.
 on:
+  push:
+    branches: [arena/07567324-talkmora]
   workflow_dispatch:
 
 permissions:
@@ -21,8 +21,6 @@ jobs:
       - name: Run auth flow E2E
         run: node scripts/auth-flow-e2e.mjs
         env:
-          # Repository secrets take precedence. This fallback is the active
-          # Supabase project's public publishable key, never a service-role key.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_O0cniyAlSmE3Ejn8hhTD7Q_K3nYz7wQ' }}
           VITE_PUBLIC_APP_URL: https://sizakhan0.github.io/talkmora
