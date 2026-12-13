@@ -110,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       setProfile(data ? toAppProfile(data as ProfileRow) : null)
+    } catch {
+      setProfile(null)
     } finally {
       setProfileLoading(false)
     }
@@ -126,6 +128,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session ?? null)
       setInitialized(true)
       if (data.session?.user) void loadProfile(data.session.user.id)
+    }).catch(() => {
+      if (cancelled) return
+      setSession(null)
+      setInitialized(true)
     })
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
