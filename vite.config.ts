@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react-swc'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Deploy base path: '/' in dev, '/talkmora/' on GitHub Pages (set VITE_BASE).
+  base: process.env.VITE_BASE || '/',
   plugins: [react()],
   server: {
     host: '0.0.0.0',

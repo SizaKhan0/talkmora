@@ -9,7 +9,7 @@ import { Input } from '../../components/ui/Input'
 import { NoticeBanner } from '../../components/ui/NoticeBanner'
 
 export function Login() {
-  const { signIn, mode } = useAuth()
+  const { signIn, mode, session } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -50,7 +50,20 @@ export function Login() {
         </>
       }
     >
-      {!isSupabaseConfigured ? (
+      {isSupabaseConfigured && session && searchParams.get('verified') === '1' ? (
+        <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] px-5 py-6 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/15 text-accent-strong">
+            <CheckCircle2 className="h-6 w-6" />
+          </span>
+          <h3 className="mt-4 text-base font-semibold text-ink">Your email is verified</h3>
+          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+            Welcome to TalkMora — your account is ready. You are signed in.
+          </p>
+          <Button className="mt-5" fullWidth size="lg" onClick={() => navigate('/', { replace: true })}>
+            Continue to TalkMora
+          </Button>
+        </div>
+      ) : !isSupabaseConfigured ? (
         <div className="space-y-4">
           <NoticeBanner tone="demo" title="Supabase is not configured">
             Authentication is unavailable because no Supabase environment variables are set. Sign-in

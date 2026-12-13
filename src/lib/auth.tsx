@@ -63,6 +63,17 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * Canonical public origin for email links (verification / recovery).
+ * Email clients cannot reach the private sandbox preview (it needs a traffic
+ * token header), so links must target the stable public deployment.
+ */
+function publicAppOrigin(): string {
+  const configured = (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.trim()
+  if (configured) return configured.replace(/\/$/, '')
+  return window.location.origin
+}
+
 function toAppProfile(row: ProfileRow): AppProfile {
   return {
     id: row.id,
@@ -183,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         options: {
           data: { display_name: displayName },
-          emailRedirectTo: `${window.location.origin}/login?verified=1`,
+          emailRedirectTo: `${publicAppOrigin()}/login?verified=1`,
         },
       })
       if (error) return { message: friendlyError(error) }
@@ -208,7 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback<AuthContextValue['resetPassword']>(async (email) => {
     if (!supabase) return { message: 'Supabase is not configured.' }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${publicAppOrigin()}/reset-password`,
     })
     return error ? { message: friendlyError(error) } : null
   }, [])

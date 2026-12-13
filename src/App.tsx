@@ -1,4 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+
+/** Deploy base ('/' locally, '/talkmora' on GitHub Pages). */
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 import { ThemeProvider } from './lib/theme'
 import { AuthProvider } from './lib/auth'
 import { AppShell } from './components/layout/AppShell'
@@ -20,7 +23,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={basename}>
           <Routes>
             {/* Public auth screens */}
             <Route

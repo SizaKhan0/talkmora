@@ -32,11 +32,16 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-/** Keeps signed-in users out of the auth screens. */
+/** Keeps signed-in users out of the auth screens (except the verification landing). */
 export function RequireGuest({ children }: { children: ReactNode }) {
   const { mode, initialized, session } = useAuth()
+  const location = useLocation()
 
-  if (mode === 'live' && initialized && session) {
+  // After email verification the user lands on /login?verified=1 — show the
+  // confirmation even when the link already established a session.
+  const verificationLanding = location.pathname === '/login' && location.search.includes('verified=1')
+
+  if (mode === 'live' && initialized && session && !verificationLanding) {
     return <Navigate to="/" replace />
   }
 

@@ -1,0 +1,30 @@
+name: Auth flow E2E
+
+# Real end-to-end authentication test against the live Supabase project and a
+# temporary inbox: signup → confirmation email → verify redirect → login →
+# logout → forgot password → recovery email → reset redirect → password reset
+# → login with the new password. Uses only the publishable key (RLS-safe).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HAS_CONFIG: ${{ secrets.VITE_SUPABASE_URL != '' }}
+
+jobs:
+  e2e:
+    if: env.HAS_CONFIG == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run auth flow E2E
+        run: node scripts/auth-flow-e2e.mjs
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_PUBLIC_APP_URL: https://sizakhan0.github.io/talkmora
