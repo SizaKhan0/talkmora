@@ -174,7 +174,7 @@ function AccountSection() {
               label="Username"
               value={username}
               onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              placeholder="a-z, 0-9 and _ (3–30)"
+              placeholder="a-z, 0-9 and _ (3–24)"
               hint="Unique across TalkMora."
             />
           </div>
