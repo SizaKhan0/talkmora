@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Circle, Globe, KeyRound, Languages, Shield, Sparkles, Volume2, Loader2, LogOut, Camera } from 'lucide-react'
 import { currentUser } from '../lib/demo-data'
 import { integrations } from '../integrations/config'
 import { useTheme, type ThemePreference } from '../lib/theme'
 import { useAuth } from '../lib/auth'
+import { fetchUserSettings, saveUserSettings } from '../lib/db'
+import { isSupabaseConfigured, type UserSettingsRow } from '../lib/supabase'
 import { cn } from '../lib/utils'
 import { LanguageSelect } from '../components/LanguageSelect'
 import { PageFrame } from '../components/PageFrame'
@@ -15,14 +17,62 @@ import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { showToast } from '../components/ui/Toast'
 
+type UserPrefs = Omit<UserSettingsRow, 'user_id'>
+
+const DEFAULT_PREFS: UserPrefs = {
+  auto_translate: false,
+  translate_to: 'en',
+  show_original_first: true,
+  speak_translations: false,
+  read_receipts: true,
+  online_visibility: true,
+  notifications_messages: true,
+  notifications_calls: true,
+  notifications_groups: true,
+}
+
 export function Settings() {
+  const { mode, user } = useAuth()
+  const live = mode === 'live' && Boolean(user)
+  const [prefs, setPrefs] = useState<UserPrefs>(DEFAULT_PREFS)
+
+  useEffect(() => {
+    if (!live || !user) return
+    let cancelled = false
+    void (async () => {
+      const result = await fetchUserSettings(user.id)
+      if (cancelled || !result.ok || !result.data) return
+      const { user_id: _userId, updated_at: _updatedAt, ...rest } = result.data as UserSettingsRow & {
+        updated_at?: string
+      }
+      void _userId
+      void _updatedAt
+      setPrefs((current) => ({ ...current, ...rest }))
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [live, user])
+
+  const updatePrefs = useCallback(
+    (patch: Partial<UserPrefs>) => {
+      setPrefs((current) => ({ ...current, ...patch }))
+      if (live && user) {
+        void saveUserSettings(user.id, patch).then((result) => {
+          if (!result.ok) showToast('Could not save preference', result.message)
+        })
+      }
+    },
+    [live, user],
+  )
+
   return (
     <PageFrame title="Settings" description="Account, language, privacy, notifications and appearance.">
       <div className="space-y-4">
         <AccountSection />
-        <LanguageSection />
-        <PrivacySection />
-        <NotificationsSection />
+        <LanguageSection prefs={prefs} onUpdate={updatePrefs} live={live} />
+        <PrivacySection prefs={prefs} onUpdate={updatePrefs} live={live} />
+        <NotificationsSection prefs={prefs} onUpdate={updatePrefs} />
         <AppearanceSection />
         <IntegrationsSection />
       </div>
@@ -238,17 +288,33 @@ function AccountSection() {
 
 /* ── Language ─────────────────────────────────────────────────────────── */
 
-function LanguageSection() {
-  const [autoTranslate, setAutoTranslate] = useState(true)
-  const [showOriginalFirst, setShowOriginalFirst] = useState(false)
-
+function LanguageSection({
+  prefs,
+  onUpdate,
+  live,
+}: {
+  prefs: UserPrefs
+  onUpdate: (patch: Partial<UserPrefs>) => void
+  live: boolean
+}) {
   return (
     <Section title="Language & translation">
       <div className="rounded-xl bg-raised px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-secondary">
-        <strong className="text-ink">About messaging:</strong> the chat screen currently shows{' '}
-        <strong className="text-ink">demo conversations</strong> — clearly marked with a Demo label —
-        and never mixes them with real account data. Real backend messaging and automatic translation
-        arrive with the next batches; your profile and settings here are real account data.
+        {live ? (
+          <>
+            <strong className="text-ink">Live mode:</strong> your chats are real conversations stored
+            in your account. <strong className="text-ink">Automatic translation</strong> is being
+            prepared — translation previews stay clearly marked as demo until the translation service
+            connects.
+          </>
+        ) : (
+          <>
+            <strong className="text-ink">About messaging:</strong> the chat screen shows{' '}
+            <strong className="text-ink">demo conversations</strong> — clearly marked with a Demo label —
+            because no Supabase account is configured. Preferences below are saved in this browser
+            only.
+          </>
+        )}
       </div>
       <SettingRow label="Interface language" icon={<Globe className="h-4 w-4" />}>
         <Select
@@ -265,17 +331,21 @@ function LanguageSection() {
         />
       </SettingRow>
       <SettingRow label="Translate messages into" icon={<Languages className="h-4 w-4" />}>
-        <LanguageSelect value="en" onChange={() => undefined} className="w-44" />
+        <LanguageSelect
+          value={prefs.translate_to}
+          onChange={(value) => onUpdate({ translate_to: value })}
+          className="w-44"
+        />
       </SettingRow>
       <Switch
-        checked={autoTranslate}
-        onChange={setAutoTranslate}
+        checked={prefs.auto_translate}
+        onChange={(value) => onUpdate({ auto_translate: value })}
         label="Auto-translate incoming messages"
-        description="Show a demo translation under every message written in another language."
+        description="Show a translation under every message written in another language."
       />
       <Switch
-        checked={showOriginalFirst}
-        onChange={setShowOriginalFirst}
+        checked={prefs.show_original_first}
+        onChange={(value) => onUpdate({ show_original_first: value })}
         label="Show original text first"
         description="When off, the translation appears directly under the original message."
       />
@@ -297,9 +367,15 @@ function LanguageSection() {
 
 /* ── Privacy ──────────────────────────────────────────────────────────── */
 
-function PrivacySection() {
-  const [readReceipts, setReadReceipts] = useState(true)
-  const [onlineStatus, setOnlineStatus] = useState(true)
+function PrivacySection({
+  prefs,
+  onUpdate,
+  live,
+}: {
+  prefs: UserPrefs
+  onUpdate: (patch: Partial<UserPrefs>) => void
+  live: boolean
+}) {
   const [e2ee, setE2ee] = useState(true)
 
   return (
@@ -308,12 +384,24 @@ function PrivacySection() {
         checked={e2ee}
         onChange={setE2ee}
         label="End-to-end encryption for direct messages"
-        description="Planned default for 1:1 chats — verified once the database layer ships."
+        description="Planned default for 1:1 chats — the status will be verified, never claimed before it is real."
       />
-      <Switch checked={readReceipts} onChange={setReadReceipts} label="Read receipts" description="Let contacts see when you have read a message." />
-      <Switch checked={onlineStatus} onChange={setOnlineStatus} label="Online status" description="Show when you are active on TalkMora." />
+      <Switch
+        checked={prefs.read_receipts}
+        onChange={(value) => onUpdate({ read_receipts: value })}
+        label="Read receipts"
+        description="Let contacts see when you have read a message."
+      />
+      <Switch
+        checked={prefs.online_visibility}
+        onChange={(value) => onUpdate({ online_visibility: value })}
+        label="Online status"
+        description="Show when you are active on TalkMora."
+      />
       <SettingRow label="Sign-in security" icon={<KeyRound className="h-4 w-4" />}>
-        <span className="text-xs text-ink-muted">Arrives with Supabase auth</span>
+        <span className="text-xs text-ink-muted">
+          {live ? 'Managed by Supabase Auth (email verification on)' : 'Available once Supabase is configured'}
+        </span>
       </SettingRow>
     </Section>
   )
@@ -321,16 +409,33 @@ function PrivacySection() {
 
 /* ── Notifications ────────────────────────────────────────────────────── */
 
-function NotificationsSection() {
-  const [messages, setMessages] = useState(true)
-  const [calls, setCalls] = useState(true)
-  const [groups, setGroups] = useState(true)
-
+function NotificationsSection({
+  prefs,
+  onUpdate,
+}: {
+  prefs: UserPrefs
+  onUpdate: (patch: Partial<UserPrefs>) => void
+}) {
   return (
     <Section title="Notifications">
-      <Switch checked={messages} onChange={setMessages} label="New messages" description="Notify me when a conversation receives a message." />
-      <Switch checked={calls} onChange={setCalls} label="Incoming calls" description="Ring for audio and video calls (preview until LiveKit is connected)." />
-      <Switch checked={groups} onChange={setGroups} label="Group activity" description="Mentions and messages in your groups." />
+      <Switch
+        checked={prefs.notifications_messages}
+        onChange={(value) => onUpdate({ notifications_messages: value })}
+        label="New messages"
+        description="Notify me when a conversation receives a message."
+      />
+      <Switch
+        checked={prefs.notifications_calls}
+        onChange={(value) => onUpdate({ notifications_calls: value })}
+        label="Incoming calls"
+        description="Ring for audio and video calls (preview until calling is connected)."
+      />
+      <Switch
+        checked={prefs.notifications_groups}
+        onChange={(value) => onUpdate({ notifications_groups: value })}
+        label="Group activity"
+        description="Mentions and messages in your groups."
+      />
     </Section>
   )
 }
@@ -376,8 +481,32 @@ function AppearanceSection() {
 /* ── Integrations ─────────────────────────────────────────────────────── */
 
 function IntegrationsSection() {
+  const live = isSupabaseConfigured
   return (
     <Section title="Integrations">
+      <div className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-2.5">
+        <span
+          className={cn(
+            'flex h-8 w-8 items-center justify-center rounded-full',
+            live ? 'bg-accent/12 text-accent-strong' : 'bg-raised text-ink-muted',
+          )}
+        >
+          {live ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-ink">Application mode</p>
+          <p className="truncate text-[11px] text-ink-muted">
+            {live
+              ? 'Live — real Supabase authentication, profiles and conversations.'
+              : 'Demo — sample data only; no Supabase environment variables are set.'}
+          </p>
+        </div>
+        {live ? (
+          <Badge tone="success" dot>Live</Badge>
+        ) : (
+          <Badge tone="demo" dot>Demo</Badge>
+        )}
+      </div>
       <p className="text-xs leading-relaxed text-ink-secondary">
         TalkMora keeps frontend and backend separate. No keys are hardcoded — services connect through
         environment variables (<code className="rounded bg-raised px-1 py-0.5 text-[10px]">.env.local</code>).

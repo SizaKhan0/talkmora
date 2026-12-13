@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase, type ProfileRow } from './supabase'
+import { ensureProfile } from './db'
 
 /** Public profile shape used by the UI. */
 export interface AppProfile {
@@ -95,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AppProfile | null>(null)
   const [profileLoading, setProfileLoading] = useState(false)
 
-  const loadProfile = useCallback(async (userId: string) => {
+  const loadProfile = useCallback(async (userId: string, fallbackName?: string) => {
     if (!supabase) return
     setProfileLoading(true)
     try {
@@ -109,8 +110,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null)
         return
       }
-      setProfile(data ? toAppProfile(data as ProfileRow) : null)
+      if (data) {
+        setProfile(toAppProfile(data as ProfileRow))
+        return
+      }
+      // No profile row yet (e.g. signup before triggers existed) — create one.
+      await ensureProfile(userId, fallbackName ?? 'Member')
+      const { data: created } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle()
+      setProfile(created ? toAppProfile(created as ProfileRow) : null)
     } catch {
+      // Network failures must never fake a profile.
       setProfile(null)
     } finally {
       setProfileLoading(false)
@@ -127,7 +140,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       setSession(data.session ?? null)
       setInitialized(true)
-      if (data.session?.user) void loadProfile(data.session.user.id)
+      const user = data.session?.user
+      if (user) {
+        void loadProfile(
+          user.id,
+          (user.user_metadata?.display_name as string | undefined) ?? user.email?.split('@')[0],
+        )
+      }
     }).catch(() => {
       if (cancelled) return
       setSession(null)
@@ -137,8 +156,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession ?? null)
       setInitialized(true)
-      if (nextSession?.user) {
-        void loadProfile(nextSession.user.id)
+      const nextUser = nextSession?.user
+      if (nextUser) {
+        void loadProfile(
+          nextUser.id,
+          (nextUser.user_metadata?.display_name as string | undefined) ?? nextUser.email?.split('@')[0],
+        )
       } else {
         setProfile(null)
       }

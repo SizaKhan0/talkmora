@@ -21,7 +21,7 @@ function useDisplayUser() {
     } else {
       showToast(
         'Sign out is not connected yet',
-        'Accounts arrive with the Supabase batch. This preview runs on demo data — no session to sign out of.',
+        'No Supabase account is configured in this environment, so there is no session to sign out of. Add the Supabase variables to .env.local to enable real accounts.',
       )
     }
   }

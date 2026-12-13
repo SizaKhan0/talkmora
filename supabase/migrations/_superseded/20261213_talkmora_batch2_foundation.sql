@@ -1,4 +1,13 @@
 -- ============================================================
+-- ⚠️  SUPERSEDED — DO NOT RUN AGAINST THE LIVE DATABASE ⚠️
+-- This file targeted the earlier throwaway project
+-- `fxozxupulpvlxrphprzf`, NOT the live project `rnylwhiuemuwimljgeoi`.
+-- The live project already contains this schema via its own
+-- migration history. Kept for reference only.
+-- See supabase/migrations/README.md.
+-- ============================================================
+
+-- ============================================================
 -- TalkMora — Batch 2: Auth, Profiles & Database Foundation
 -- Migration: 20261213_talkmora_batch2_foundation
 -- Target:  Supabase (PostgreSQL 17)

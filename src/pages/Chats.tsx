@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   conversations as initialConversations,
   contacts,
   type DemoContact,
-  type DemoConversation,
-  type DemoMessage,
 } from '../lib/demo-data'
+import type { ChatConversation, ChatMessage } from '../lib/chat-types'
+import { useAuth } from '../lib/auth'
+import {
+  ensureDirectConversation,
+  fetchConversations,
+  fetchMessages,
+  sendMessage,
+} from '../lib/db'
 import { ChatList } from '../components/chat/ChatList'
 import { ConversationView } from '../components/chat/ConversationView'
 import { NewChatModal } from '../components/chat/NewChatModal'
@@ -15,16 +21,83 @@ import { showToast } from '../components/ui/Toast'
 
 type MobilePane = 'list' | 'chat'
 
-/** Main homepage — the three-panel chat interface. */
+/** Main homepage — the three-panel chat interface (live DB or labelled demo). */
 export function Chats() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { mode, user } = useAuth()
+  const live = mode === 'live' && Boolean(user)
 
-  const [conversations, setConversations] = useState<DemoConversation[]>(initialConversations)
+  const [conversations, setConversations] = useState<ChatConversation[]>(
+    live ? [] : initialConversations,
+  )
+  const [loading, setLoading] = useState(live)
   const [selectedId, setSelectedId] = useState('')
   const [search, setSearch] = useState('')
   const [mobilePane, setMobilePane] = useState<MobilePane>('list')
   const [newChatOpen, setNewChatOpen] = useState(false)
+  const errorShownRef = useRef(false)
+
+  /* ── Live loading ─────────────────────────────────────────────────── */
+
+  const loadList = useCallback(
+    async (quiet: boolean) => {
+      if (!user) return
+      const result = await fetchConversations(user.id, true)
+      setLoading(false)
+      if (!result.ok) {
+        if (!quiet && !errorShownRef.current) {
+          errorShownRef.current = true
+          showToast('Could not load conversations', result.message)
+        }
+        return
+      }
+      setConversations((previous) => {
+        const previousById = new Map(previous.map((conv) => [conv.id, conv]))
+        return result.data.map((conv) => {
+          const prior = previousById.get(conv.id)
+          // Keep fully loaded history for conversations already opened.
+          if (prior && prior.messages.length > conv.messages.length) {
+            return { ...conv, messages: prior.messages }
+          }
+          return conv
+        })
+      })
+    },
+    [user],
+  )
+
+  const loadMessagesFor = useCallback(
+    async (conversationId: string, quiet: boolean) => {
+      if (!user) return
+      const result = await fetchMessages(conversationId, user.id)
+      if (!result.ok) {
+        if (!quiet) showToast('Could not load messages', result.message)
+        return
+      }
+      setConversations((previous) =>
+        previous.map((conv) => (conv.id === conversationId ? { ...conv, messages: result.data } : conv)),
+      )
+    },
+    [user],
+  )
+
+  useEffect(() => {
+    if (!live) return
+    void loadList(true)
+  }, [live, loadList])
+
+  // Gentle polling keeps open chats and previews fresh.
+  useEffect(() => {
+    if (!live) return undefined
+    const timer = window.setInterval(() => {
+      void loadList(true)
+      if (selectedId) void loadMessagesFor(selectedId, true)
+    }, 8000)
+    return () => window.clearInterval(timer)
+  }, [live, selectedId, loadList, loadMessagesFor])
+
+  /* ── Selection & creation ─────────────────────────────────────────── */
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -45,9 +118,10 @@ export function Chats() {
     setConversations((list) =>
       list.map((conversation) => (conversation.id === id ? { ...conversation, unread: 0 } : conversation)),
     )
+    if (live) void loadMessagesFor(id, true)
   }
 
-  /** Open an existing direct chat or create a local demo chat. */
+  /** Demo only: open an existing chat or create a local demo chat. */
   function openOrCreateByName(name: string) {
     const existing = conversations.find((conversation) => conversation.name === name)
     if (existing) {
@@ -55,7 +129,7 @@ export function Chats() {
       return
     }
     const contact = contacts.find((item) => item.name === name)
-    const created: DemoConversation = {
+    const created: ChatConversation = {
       id: `conv-${Date.now()}`,
       kind: 'direct',
       name,
@@ -70,32 +144,68 @@ export function Chats() {
     openConversation(created.id)
     showToast(
       'Demo chat created locally',
-      `A conversation with ${name} was created in this browser session only — it is not synced to an account yet.`,
+      `A conversation with ${name} was created in this browser session only — it is not synced to an account.`,
     )
   }
 
-  // Deep link from Contacts / Groups pages: open a chat with someone.
-  useEffect(() => {
-    const state = location.state as { openChatWith?: string } | null
-    if (state?.openChatWith) {
-      openOrCreateByName(state.openChatWith)
-      navigate(location.pathname, { replace: true, state: null })
+  /** Live: open (or create) a real direct conversation with a user id. */
+  async function openWithUserId(userId: string) {
+    if (!user) return
+    const result = await ensureDirectConversation(user.id, userId)
+    if (!result.ok) {
+      showToast('Could not start the conversation', result.message)
+      return
     }
+    await loadList(true)
+    openConversation(result.data)
+  }
+
+  // Deep links from Contacts / Groups pages.
+  useEffect(() => {
+    const state = location.state as
+      | { openChatWith?: string; openChatWithUserId?: string; openConversationId?: string }
+      | null
+    if (!state) return
+    if (state.openConversationId) {
+      openConversation(state.openConversationId)
+    } else if (state.openChatWithUserId && live) {
+      void openWithUserId(state.openChatWithUserId)
+    } else if (state.openChatWith) {
+      openOrCreateByName(state.openChatWith)
+    }
+    navigate(location.pathname, { replace: true, state: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state])
 
-  function updateSelected(updater: (conversation: DemoConversation) => DemoConversation) {
+  function updateSelected(updater: (conversation: ChatConversation) => ChatConversation) {
     setConversations((list) =>
       list.map((conversation) => (conversation.id === selectedId ? updater(conversation) : conversation)),
     )
   }
 
-  function handleSend(text: string) {
-    const message: DemoMessage = {
+  async function handleSend(text: string) {
+    const now = new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    if (live && user) {
+      const conversationId = selectedId
+      const result = await sendMessage(conversationId, user.id, text)
+      if (!result.ok) {
+        showToast('Message not sent', result.message)
+        return
+      }
+      const message: ChatMessage = result.data
+      updateSelected((conversation) => ({
+        ...conversation,
+        preview: text,
+        time: now,
+        messages: [...conversation.messages, message],
+      }))
+      return
+    }
+    const message: ChatMessage = {
       id: `local-${Date.now()}`,
       senderId: 'me',
       text,
-      time: new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+      time: now,
       type: 'text',
       status: 'sent',
     }
@@ -108,7 +218,14 @@ export function Chats() {
   }
 
   function handleVoiceMessage() {
-    const message: DemoMessage = {
+    if (live) {
+      showToast(
+        'Voice messages are not connected yet',
+        'Real voice notes need audio storage (a later batch) — nothing is saved to your account from here.',
+      )
+      return
+    }
+    const message: ChatMessage = {
       id: `local-${Date.now()}`,
       senderId: 'me',
       text: '',
@@ -127,6 +244,10 @@ export function Chats() {
 
   function handleNewChatSelect(contact: DemoContact) {
     setNewChatOpen(false)
+    if (live && contact.userId) {
+      void openWithUserId(contact.userId)
+      return
+    }
     openOrCreateByName(contact.name)
   }
 
@@ -146,6 +267,13 @@ export function Chats() {
           search={search}
           onSearchChange={setSearch}
           onNewChat={() => setNewChatOpen(true)}
+          live={live}
+          loading={loading && live}
+          emptyHint={
+            live
+              ? 'No conversations yet — tap the pencil to start your first chat.'
+              : undefined
+          }
         />
       </div>
 
@@ -164,6 +292,7 @@ export function Chats() {
           onSend={handleSend}
           onVoiceMessage={handleVoiceMessage}
           onBack={() => setMobilePane('list')}
+          live={live}
         />
       </div>
 

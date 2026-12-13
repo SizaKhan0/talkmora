@@ -1,6 +1,9 @@
-import { useState } from 'react'
-import { Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, PhoneCall, Video } from 'lucide-react'
-import { calls } from '../lib/demo-data'
+import { useEffect, useState } from 'react'
+import { Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, PhoneCall, Video, Loader2 } from 'lucide-react'
+import { calls as demoCalls } from '../lib/demo-data'
+import type { ChatCall } from '../lib/chat-types'
+import { useAuth } from '../lib/auth'
+import { fetchCalls } from '../lib/db'
 import { cn } from '../lib/utils'
 import { PageFrame } from '../components/PageFrame'
 import { Avatar } from '../components/ui/Avatar'
@@ -18,7 +21,26 @@ const DIRECTION_META = {
 } as const
 
 export function Calls() {
+  const { mode, user } = useAuth()
+  const live = mode === 'live' && Boolean(user)
   const [search, setSearch] = useState('')
+  const [calls, setCalls] = useState<ChatCall[]>(live ? [] : demoCalls)
+  const [loading, setLoading] = useState(live)
+
+  useEffect(() => {
+    if (!live || !user) return
+    let cancelled = false
+    void (async () => {
+      const result = await fetchCalls(user.id)
+      if (cancelled) return
+      setLoading(false)
+      if (result.ok) setCalls(result.data)
+      else showToast('Could not load call history', result.message)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [live, user])
 
   const filtered = calls.filter((call) => {
     const query = search.trim().toLowerCase()
@@ -28,8 +50,8 @@ export function Calls() {
 
   function callNotice(name: string, type: string) {
     showToast(
-      'Calls are a preview',
-      `Starting a ${type} call with ${name} requires LiveKit, which is not connected yet. Nothing is dialed from this screen.`,
+      'Calling is not connected yet',
+      `Starting a ${type} call with ${name} requires the calling backend (a later batch). Nothing is dialed from this screen.`,
     )
   }
 
@@ -51,13 +73,22 @@ export function Calls() {
         <NoticeBanner tone="info" title="Calling is not connected yet">
           The call interface is a preview. Calls will run on LiveKit (a later batch) — buttons here show
           this notice instead of pretending to dial.
+          {live ? ' Your call history below is stored securely in your account.' : ''}
         </NoticeBanner>
 
         <SearchInput value={search} onChange={setSearch} placeholder="Search call history..." aria-label="Search calls" />
 
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
-          {filtered.length === 0 ? (
-            <li className="px-4 py-10 text-center text-sm text-ink-muted">No calls match “{search}”.</li>
+          {loading ? (
+            <li className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-ink-muted">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading call history…
+            </li>
+          ) : filtered.length === 0 ? (
+            <li className="px-4 py-10 text-center text-sm text-ink-muted">
+              {live
+                ? 'No calls yet — once calling ships, your history will appear here.'
+                : `No calls match “${search}”.`}
+            </li>
           ) : (
             filtered.map((call) => {
               const meta = DIRECTION_META[call.direction]

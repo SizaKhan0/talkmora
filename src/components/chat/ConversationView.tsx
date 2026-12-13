@@ -10,7 +10,7 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react'
-import type { DemoConversation, DemoMessage } from '../../lib/demo-data'
+import type { ChatConversation, ChatMessage } from '../../lib/chat-types'
 import { cn } from '../../lib/utils'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/IconButton'
@@ -19,12 +19,14 @@ import { MessageBubble } from './MessageBubble'
 import { Composer } from './Composer'
 
 interface ConversationViewProps {
-  conversation: DemoConversation | null
+  conversation: ChatConversation | null
   autoTranslate: boolean
   onToggleAutoTranslate: (value: boolean) => void
   onSend: (text: string) => void
   onVoiceMessage: () => void
   onBack: () => void
+  /** True when messages come from the live database. */
+  live?: boolean
   className?: string
 }
 
@@ -36,6 +38,7 @@ export function ConversationView({
   onSend,
   onVoiceMessage,
   onBack,
+  live = false,
   className,
 }: ConversationViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -94,8 +97,8 @@ export function ConversationView({
           icon={<Search className="h-[19px] w-[19px]" />}
           onClick={() =>
             showToast(
-              'Search in conversation is a preview',
-              'Message search will be powered by the TalkMora database in a later batch.',
+              'Search in conversation is coming soon',
+              'In-chat message search ships in a later batch.',
             )
           }
         />
@@ -128,11 +131,13 @@ export function ConversationView({
               </span>
             </div>
 
-            {conversation.messages.map((message: DemoMessage) => {
+            {conversation.messages.map((message: ChatMessage) => {
               const isMine = message.senderId === 'me'
               const senderName = isMine
-                ? 'Tanvir Ahmed'
-                : senderDisplayName(message.senderId, conversation.name)
+                ? 'You'
+                : message.senderName ??
+                  conversation.memberNames?.[message.senderId] ??
+                  senderDisplayName(message.senderId, conversation.name)
               return (
                 <MessageBubble
                   key={message.id}
@@ -154,8 +159,10 @@ export function ConversationView({
         onVoiceMessage={onVoiceMessage}
         onAttach={() =>
           showToast(
-            'Attachments are a preview',
-            'File sharing will use Cloudflare R2 storage in a later batch. Voice and image messages appear here as demo samples.',
+            'Attachments are coming soon',
+            live
+              ? 'File sharing arrives with media storage in a later batch — nothing is uploaded from here.'
+              : 'File sharing will use media storage in a later batch. Voice and image messages shown here are demo samples.',
           )
         }
       />
@@ -200,8 +207,8 @@ function ConversationMenu({
             onClick={() => {
               setOpen(false)
               showToast(
-                'Contact profiles are a preview',
-                'Rich contact profiles arrive with the Supabase accounts batch.',
+                'Contact profiles are coming soon',
+                'Rich contact profiles open here in a later batch.',
               )
             }}
           />
@@ -224,8 +231,8 @@ function ConversationMenu({
             onClick={() => {
               setOpen(false)
               showToast(
-                'Encryption details are a preview',
-                'End-to-end encryption status will be verified by the database batch — not claimed before it is real.',
+                'Encryption details are coming soon',
+                'End-to-end encryption status will be shown only once it is real — never claimed before it is verified.',
               )
             }}
           />
@@ -236,8 +243,8 @@ function ConversationMenu({
             onClick={() => {
               setOpen(false)
               showToast(
-                'Clear chat is a preview',
-                `Messages in “${name}” are demo data — clearing chats is enabled when conversations are stored in the database.`,
+                'Clear chat is coming soon',
+                `Deleting messages in “${name}” ships in a later batch.`,
               )
             }}
           />

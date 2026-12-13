@@ -1,5 +1,5 @@
-import { CheckCheck, SquarePen } from 'lucide-react'
-import type { DemoConversation } from '../../lib/demo-data'
+import { CheckCheck, Loader2, SquarePen } from 'lucide-react'
+import type { ChatConversation } from '../../lib/chat-types'
 import { cn } from '../../lib/utils'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
@@ -7,12 +7,16 @@ import { IconButton } from '../ui/IconButton'
 import { SearchInput } from '../ui/SearchInput'
 
 interface ChatListProps {
-  conversations: DemoConversation[]
+  conversations: ChatConversation[]
   selectedId: string
   onSelect: (id: string) => void
   search: string
   onSearchChange: (value: string) => void
   onNewChat: () => void
+  /** True when conversations come from the live database. */
+  live?: boolean
+  loading?: boolean
+  emptyHint?: string
   className?: string
 }
 
@@ -24,6 +28,9 @@ export function ChatList({
   search,
   onSearchChange,
   onNewChat,
+  live = false,
+  loading = false,
+  emptyHint,
   className,
 }: ChatListProps) {
   return (
@@ -43,7 +50,11 @@ export function ChatList({
       <div className="flex items-center justify-between px-5 pb-1 pt-3">
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-semibold tracking-tight text-ink">Chats</h2>
-          <Badge tone="demo">Demo messages</Badge>
+          {live ? (
+            <Badge tone="success">Live chats</Badge>
+          ) : (
+            <Badge tone="demo">Demo messages</Badge>
+          )}
         </div>
         <IconButton
           label="New chat"
@@ -55,9 +66,13 @@ export function ChatList({
 
       {/* Conversations */}
       <ul className="flex-1 overflow-y-auto px-2 pb-2">
-        {conversations.length === 0 ? (
+        {loading ? (
+          <li className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-ink-muted">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading your chats…
+          </li>
+        ) : conversations.length === 0 ? (
           <li className="px-4 py-10 text-center text-sm text-ink-muted">
-            No chats match “{search}”.
+            {emptyHint ?? `No chats match “${search}”.`}
           </li>
         ) : (
           conversations.map((conversation) => {

@@ -10,6 +10,13 @@ import avatarAhmed from '../assets/avatar-ahmed.jpg'
 import avatarMaria from '../assets/avatar-maria.jpg'
 import avatarTanvir from '../assets/avatar-tanvir.jpg'
 import avatarTeam from '../assets/avatar-team.jpg'
+import type {
+  ChatCall,
+  ChatContact,
+  ChatConversation,
+  ChatGroup,
+  ChatMessage,
+} from './chat-types'
 
 /** Photo avatars for demo people; everyone else falls back to initials. */
 export const AVATAR_PHOTOS: Record<string, string> = {
@@ -31,62 +38,12 @@ export interface DemoUser {
   languages: { code: string; level: string }[]
 }
 
-export interface DemoContact {
-  id: string
-  name: string
-  role: string
-  location: string
-  languages: string[]
-  status: 'online' | 'away' | 'busy' | 'offline'
-  lastSeen: string
-}
-
-export interface DemoMessage {
-  id: string
-  /** 'me' for the current user, otherwise a contact/user id. */
-  senderId: string
-  text: string
-  /** Clock label, e.g. "9:24 PM". */
-  time: string
-  type: 'text' | 'voice' | 'image'
-  /** Sample translation shown under the original (always labelled demo). */
-  translation?: string
-  voiceDuration?: string
-  status?: 'sent' | 'delivered' | 'read'
-}
-
-export interface DemoConversation {
-  id: string
-  kind: 'direct' | 'group'
-  name: string
-  memberCount?: number
-  status: string
-  preview: string
-  time: string
-  unread: number
-  /** Auto-translate preference for this conversation. */
-  autoTranslate: boolean
-  messages: DemoMessage[]
-}
-
-export interface DemoCall {
-  id: string
-  contactId: string
-  name: string
-  type: 'audio' | 'video'
-  direction: 'incoming' | 'outgoing' | 'missed'
-  time: string
-  duration: string
-}
-
-export interface DemoGroup {
-  id: string
-  name: string
-  description: string
-  memberCount: number
-  lastActive: string
-  conversationId: string
-}
+/** Demo shapes are aliases of the canonical chat view models. */
+export type DemoContact = ChatContact
+export type DemoMessage = ChatMessage
+export type DemoConversation = ChatConversation
+export type DemoCall = ChatCall
+export type DemoGroup = ChatGroup
 
 export interface DemoTranslationHistoryItem {
   id: string

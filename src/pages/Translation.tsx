@@ -201,7 +201,7 @@ export function Translation() {
             ))}
           </ul>
           <p className="mt-2 text-[11px] text-ink-muted">
-            History is sample data for this preview — accounts & sync arrive with the Supabase batch.
+            History is sample data in this preview — real history syncs once the translation service connects.
           </p>
         </div>
       </div>

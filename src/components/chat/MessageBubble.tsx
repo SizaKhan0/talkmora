@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Check, CheckCheck, Languages, Pause, Play } from 'lucide-react'
-import type { DemoMessage } from '../../lib/demo-data'
+import type { ChatMessage } from '../../lib/chat-types'
 import { cn } from '../../lib/utils'
 import { Avatar } from '../ui/Avatar'
 
 interface MessageBubbleProps {
-  message: DemoMessage
+  message: ChatMessage
   isMine: boolean
   senderName: string
   /** Group chats show the sender name (and avatar) on received messages. */
@@ -87,7 +87,7 @@ export function MessageBubble({ message, isMine, senderName, isGroup, autoTransl
   )
 }
 
-function VoiceContent({ message, isMine }: { message: DemoMessage; isMine: boolean }) {
+function VoiceContent({ message, isMine }: { message: ChatMessage; isMine: boolean }) {
   const [playing, setPlaying] = useState(false)
 
   return (
