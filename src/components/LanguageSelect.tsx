@@ -2,21 +2,18 @@ import { LANGUAGES } from '../lib/languages'
 import { Select } from './ui/Select'
 
 interface LanguageSelectProps {
-  label?: string
   value: string
   onChange: (code: string) => void
   /** Exclude a language code (e.g. the other side of a pair). */
   exclude?: string
   className?: string
-  id?: string
 }
 
 /** Language dropdown backed by the shared language list. */
-export function LanguageSelect({ label, value, onChange, exclude, className, id }: LanguageSelectProps) {
+export function LanguageSelect({ value, onChange, exclude, className }: LanguageSelectProps) {
   return (
     <Select
-      id={id}
-      label={label}
+      aria-label="Language"
       className={className}
       value={value}
       onChange={(event) => onChange(event.target.value)}

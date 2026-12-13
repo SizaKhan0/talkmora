@@ -4,62 +4,61 @@
 
 @layer base {
   :root {
-    /* Light theme tokens */
-    --tm-bg: 248 250 252;
+    /* Light theme — clean white with elegant blue accents */
+    --tm-bg: 255 255 255;
     --tm-surface: 255 255 255;
-    --tm-raised: 255 255 255;
-    --tm-sunken: 241 245 249;
-    --tm-line: 226 232 240;
-    --tm-ink: 15 23 42;
-    --tm-ink-secondary: 71 85 105;
-    --tm-ink-muted: 148 163 184;
-    --tm-primary: 99 102 241;
-    --tm-primary-strong: 79 70 229;
+    --tm-raised: 247 249 250;
+    --tm-line: 233 236 239;
+    --tm-ink: 17 27 33;
+    --tm-ink-secondary: 102 119 129;
+    --tm-ink-muted: 139 148 157;
+    --tm-primary: 34 158 217;
+    --tm-primary-strong: 24 140 196;
     --tm-primary-fg: 255 255 255;
-    --tm-accent: 8 145 178;
-    --tm-success: 5 150 105;
-    --tm-warning: 217 119 6;
-    --tm-danger: 225 29 72;
+    --tm-primary-soft: 234 243 251;
+    --tm-sent: 228 242 253;
+    --tm-wallpaper: 249 245 240;
+    --tm-success: 37 200 110;
+    --tm-warning: 224 168 8;
+    --tm-danger: 220 62 62;
 
     color-scheme: light;
   }
 
   .dark {
-    /* Dark theme tokens */
-    --tm-bg: 2 6 23;
-    --tm-surface: 15 23 42;
-    --tm-raised: 30 41 59;
-    --tm-sunken: 2 6 23;
-    --tm-line: 51 65 85;
-    --tm-ink: 241 245 249;
-    --tm-ink-secondary: 203 213 225;
-    --tm-ink-muted: 100 116 139;
-    --tm-primary: 129 140 248;
-    --tm-primary-strong: 99 102 241;
-    --tm-primary-fg: 255 255 255;
-    --tm-accent: 34 211 238;
-    --tm-success: 52 211 153;
-    --tm-warning: 251 191 36;
-    --tm-danger: 251 113 133;
+    /* Dark theme — calm, low-contrast surfaces */
+    --tm-bg: 11 20 26;
+    --tm-surface: 32 44 51;
+    --tm-raised: 42 57 66;
+    --tm-line: 47 62 71;
+    --tm-ink: 233 237 239;
+    --tm-ink-secondary: 168 178 186;
+    --tm-ink-muted: 110 125 134;
+    --tm-primary: 86 174 224;
+    --tm-primary-strong: 62 155 204;
+    --tm-primary-fg: 11 20 26;
+    --tm-primary-soft: 30 61 82;
+    --tm-sent: 29 58 82;
+    --tm-wallpaper: 11 20 26;
+    --tm-success: 46 204 128;
+    --tm-warning: 230 180 60;
+    --tm-danger: 224 96 96;
 
     color-scheme: dark;
   }
 
   html {
-    @apply scroll-smooth;
     -webkit-text-size-adjust: 100%;
   }
 
   body {
     @apply bg-bg font-sans text-ink antialiased;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   ::selection {
-    @apply bg-primary/20 text-ink;
+    @apply bg-primary/25 text-ink;
   }
 
-  /* Slim, subtle scrollbars */
   * {
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--tm-ink-muted) / 0.35) transparent;
@@ -78,27 +77,41 @@
 }
 
 @layer components {
-  .tm-card {
-    @apply rounded-2xl border border-line bg-surface shadow-soft;
+  /* Chat wallpaper — subtle warm canvas with faint doodles */
+  .tm-wallpaper {
+    background-color: rgb(var(--tm-wallpaper));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%236B7A86' stroke-opacity='0.09' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 18h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-6 6v-6h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4Z'/%3E%3Cpath d='M82 12l3.2 6.6 7.3 1-5.2 5.2 1.2 7.3-6.5-3.4-6.5 3.4 1.2-7.3-5.2-5.2 7.3-1Z'/%3E%3Cpath d='M64 40c0-3 2.4-5 5-5 1.9 0 3.4.8 4 2 0.6-1.2 2.1-2 4-2 2.6 0 5 2 5 5 0 5-9 9-9 9s-9-4-9-9Z'/%3E%3Crect x='102' y='34' width='24' height='17' rx='3'/%3E%3Ccircle cx='114' cy='42.5' r='4'/%3E%3Cpath d='M30 74h18a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-8l-5 5v-5h-5a3 3 0 0 1-3-3V77a3 3 0 0 1 3-3Z'/%3E%3Cpath d='M92 72l2.6 5.4 6 0.8-4.4 4.2 1 6-5.2-2.8-5.2 2.8 1-6-4.4-4.2 6-0.8Z'/%3E%3Ccircle cx='60' cy='96' r='8'/%3E%3Cpath d='M56 96h8M60 92v8'/%3E%3Cpath d='M108 98l6-6 6 6-6 6Z'/%3E%3Cpath d='M22 116c2-2 6-2 8 0s6 2 8 0'/%3E%3Cpath d='M122 64c0-2.2 1.8-4 4-4'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 140px 140px;
   }
 
   .tm-focus {
-    @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-primary/60;
+    @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-primary/50;
+  }
+
+  .tm-input {
+    @apply w-full rounded-xl border border-transparent bg-raised px-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 tm-focus focus:border-primary/50 focus:bg-surface;
   }
 }
 
 @layer utilities {
-  .tm-gradient-brand {
-    background-image: linear-gradient(135deg, #6366f1 0%, #8b5cf6 45%, #22d3ee 100%);
-  }
-
-  .tm-gradient-text {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(120deg, #6366f1, #8b5cf6 50%, #22d3ee);
-  }
-
   .tm-noise {
     background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
     background-size: 18px 18px;
+  }
+
+  /* Subtle page entrance */
+  .tm-enter {
+    animation: tm-fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes tm-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }

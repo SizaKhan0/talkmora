@@ -1,172 +1,151 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Images, MessageSquare, Plus, Users } from 'lucide-react'
-import { contacts, groups, mediaItems } from '../lib/demo-data'
-import { useDemoNotice } from '../hooks/useDemoNotice'
+import { useNavigate } from 'react-router-dom'
+import { MessageCircle, Plus, Users } from 'lucide-react'
+import { contacts, groups as initialGroups, type DemoGroup } from '../lib/demo-data'
 import { cn } from '../lib/utils'
+import { PageFrame } from '../components/PageFrame'
 import { Avatar } from '../components/ui/Avatar'
-import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
-import { Card, SectionCard } from '../components/ui/Card'
-import { NoticeBanner } from '../components/ui/NoticeBanner'
+import { IconButton } from '../components/ui/IconButton'
+import { Modal } from '../components/ui/Modal'
+import { showToast } from '../components/ui/Toast'
 
 export function Groups() {
-  const [selectedId, setSelectedId] = useState(groups[0]?.id ?? '')
-  const { notice, show, dismiss } = useDemoNotice()
-  const selected = groups.find((group) => group.id === selectedId) ?? groups[0]
-  const members = selected.memberIds
-    .map((id) => contacts.find((contact) => contact.id === id))
-    .filter((contact): contact is NonNullable<typeof contact> => Boolean(contact))
+  const [groups, setGroups] = useState<DemoGroup[]>(initialGroups)
+  const [createOpen, setCreateOpen] = useState(false)
+  const navigate = useNavigate()
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Groups</h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-            Spaces where multilingual teams come together — every group can auto-translate into each
-            member’s language.
-          </p>
-        </div>
-        <Button
-          icon={<Plus className="h-4 w-4" />}
-          onClick={() =>
-            show(
-              'Creating groups arrives with accounts',
-              'Group creation, invites and permissions need the Supabase batch. This preview shows sample groups and the planned group experience.',
-            )
-          }
-        >
+    <PageFrame
+      title="Groups"
+      description="Spaces where your multilingual circles come together."
+      actions={
+        <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
           Create group
         </Button>
-      </div>
+      }
+    >
+      <ul className="space-y-2">
+        {groups.map((group) => (
+          <li
+            key={group.id}
+            className="flex items-center gap-3 rounded-2xl border border-line px-4 py-3.5"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+              <Users className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-ink">{group.name}</p>
+              <p className="truncate text-xs text-ink-muted">{group.description}</p>
+              <p className="mt-0.5 text-[11px] text-ink-muted">
+                {group.memberCount} members · active {group.lastActive}
+              </p>
+            </div>
+            <IconButton
+              label={`Open ${group.name} chat`}
+              icon={<MessageCircle className="h-4 w-4" />}
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/', { state: { openChatWith: group.name } })}
+            />
+          </li>
+        ))}
+      </ul>
 
-      {notice ? (
-        <NoticeBanner tone="info" title={notice.title} onDismiss={dismiss}>
-          {notice.body}
-        </NoticeBanner>
-      ) : null}
+      <CreateGroupModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={(name, members) => {
+          const created: DemoGroup = {
+            id: `g-${Date.now()}`,
+            name,
+            description: 'Demo group created in this browser session — not synced to an account yet.',
+            memberCount: members.length + 1,
+            lastActive: 'Just now',
+            conversationId: '',
+          }
+          setGroups((list) => [created, ...list])
+          setCreateOpen(false)
+          showToast(
+            'Demo group created locally',
+            `“${name}” with ${members.length} members exists in this session only. Group sync arrives with the Supabase batch.`,
+          )
+        }}
+      />
+    </PageFrame>
+  )
+}
 
-      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[1fr_380px]">
-        {/* Group list */}
-        <div className="space-y-4">
-          {groups.map((group) => (
+function CreateGroupModal({
+  open,
+  onClose,
+  onCreate,
+}: {
+  open: boolean
+  onClose: () => void
+  onCreate: (name: string, members: string[]) => void
+}) {
+  const [name, setName] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  function toggle(id: string) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Create group" subtitle="Pick a name and add people">
+      <label className="mb-1 block text-xs font-medium text-ink-secondary" htmlFor="group-name">
+        Group name
+      </label>
+      <input
+        id="group-name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder="e.g. Weekend Trip"
+        className="tm-input mb-4"
+      />
+
+      <p className="mb-2 text-xs font-medium text-ink-secondary">Members</p>
+      <ul className="mb-4 max-h-56 overflow-y-auto rounded-xl border border-line">
+        {contacts.slice(0, 7).map((contact) => (
+          <li key={contact.id}>
             <button
-              key={group.id}
               type="button"
-              onClick={() => setSelectedId(group.id)}
+              onClick={() => toggle(contact.id)}
               className={cn(
-                'tm-focus flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all duration-200',
-                group.id === selectedId
-                  ? 'border-primary/50 bg-primary/[0.06] shadow-soft'
-                  : 'border-line bg-surface hover:-translate-y-0.5 hover:shadow-card',
+                'tm-focus flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
+                selected.has(contact.id) ? 'bg-primary-soft' : 'hover:bg-ink/[0.04]',
               )}
             >
-              <div
+              <Avatar name={contact.name} size="xs" />
+              <span className="flex-1 truncate text-sm text-ink">{contact.name}</span>
+              <span
                 className={cn(
-                  'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white',
-                  group.tint,
+                  'flex h-[18px] w-[18px] items-center justify-center rounded-full border text-[10px]',
+                  selected.has(contact.id)
+                    ? 'border-primary bg-primary text-primary-fg'
+                    : 'border-line text-transparent',
                 )}
               >
-                <Users className="h-6 w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-ink">{group.name}</p>
-                  <Badge tone="neutral" className="text-[9px]">
-                    {group.memberIds.length + 1} members
-                  </Badge>
-                </div>
-                <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">{group.description}</p>
-                <div className="mt-2 flex items-center gap-3 text-[10px] text-ink-muted">
-                  <span className="inline-flex items-center gap-1">
-                    <MessageSquare className="h-3 w-3" /> Active {group.lastActive}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Images className="h-3 w-3" /> {group.sharedMedia} files
-                  </span>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-ink-muted" />
+                ✓
+              </span>
             </button>
-          ))}
-        </div>
+          </li>
+        ))}
+      </ul>
 
-        {/* Group detail */}
-        <div className="space-y-4">
-          <Card className="overflow-hidden">
-            <div className={cn('relative h-28 bg-gradient-to-br', selected.tint)}>
-              <div className="absolute inset-0 tm-noise opacity-30" aria-hidden />
-              <div className="absolute -bottom-7 left-5">
-                <div className="rounded-2xl border-4 border-surface bg-surface">
-                  <Avatar name={selected.name} size="lg" />
-                </div>
-              </div>
-            </div>
-            <div className="px-5 pb-5 pt-10">
-              <h2 className="text-base font-semibold text-ink">{selected.name}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">{selected.description}</p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link to="/messages">
-                  <Button size="sm" icon={<MessageSquare className="h-3.5 w-3.5" />}>
-                    Open group chat
-                  </Button>
-                </Link>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  icon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() =>
-                    show(
-                      'Invite links arrive with accounts',
-                      'Sharing group invites needs user accounts (Supabase batch).',
-                    )
-                  }
-                >
-                  Invite people
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          <SectionCard title="Members" subtitle={`${members.length + 1} people in this group`} flush>
-            <ul className="divide-y divide-line/70">
-              <li className="flex items-center gap-3 px-5 py-3">
-                <Avatar name="Tanvir Ahmed" size="sm" status="online" />
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-ink">Tanvir Ahmed (You)</p>
-                  <p className="text-[11px] text-ink-muted">Admin · Bangla, English</p>
-                </div>
-                <Badge tone="primary" className="text-[9px]">You</Badge>
-              </li>
-              {members.map((member) => (
-                <li key={member.id} className="flex items-center gap-3 px-5 py-3">
-                  <Avatar name={member.name} size="sm" status={member.status} />
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-ink">{member.name}</p>
-                    <p className="text-[11px] text-ink-muted">{member.role}</p>
-                  </div>
-                  <Badge tone="neutral" className="text-[9px]">{member.location.split(', ')[1]}</Badge>
-                </li>
-              ))}
-            </ul>
-          </SectionCard>
-
-          <SectionCard title="Shared media" subtitle="Recent files from this group" flush>
-            <div className="grid grid-cols-3 gap-2 px-5 pb-5">
-              {mediaItems.slice(0, 3).map((item) => (
-                <div key={item.id} className="space-y-1">
-                  <div className={cn('flex aspect-square items-center justify-center rounded-xl bg-gradient-to-br', item.tint)}>
-                    <Images className="h-5 w-5 text-white/80" />
-                  </div>
-                  <p className="truncate text-[9px] text-ink-muted">{item.name}</p>
-                </div>
-              ))}
-            </div>
-          </SectionCard>
-        </div>
-      </div>
-    </div>
+      <Button
+        fullWidth
+        disabled={!name.trim() || selected.size === 0}
+        onClick={() => onCreate(name.trim(), Array.from(selected))}
+      >
+        Create demo group
+      </Button>
+    </Modal>
   )
 }

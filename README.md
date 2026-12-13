@@ -2,20 +2,19 @@
 
 **Speak Freely. Connect Globally.**
 
-TalkMora is an international multilingual communication platform — messaging, translation, voice
-translation, live conversation and calls across languages, in one premium workspace.
+TalkMora is an international multilingual communication platform — a clean, WhatsApp-inspired
+messaging experience with built-in translation, voice translation and (planned) multilingual calls.
 
-> **Current status: Build Batch 1 — Premium App Foundation.**
-> The full UI, navigation and theming are live with realistic demo data. Supabase authentication,
-> real translation, and real-time calls arrive in the next build batches. Nothing in this build
-> pretends to be a working AI/calling backend: demo outputs are labelled, and every unimplemented
-> control explains what is missing.
+> **Current status: UI foundation — WhatsApp-inspired minimal interface.**
+> The chat interface, translation, voice, calls, contacts, groups and settings screens are live with
+> realistic demo data. Nothing in this build pretends to be a working backend: demo outputs are
+> clearly labelled, and every unimplemented control explains what is missing.
 
 ## Stack
 
 - **Vite + React 18 + TypeScript** — fast, typed frontend foundation
-- **Tailwind CSS** — design tokens for polished light & dark themes
-- **React Router** — 11 application pages with a responsive shell
+- **Tailwind CSS** — design tokens for a clean light theme and a calm dark theme
+- **React Router** — 7 destinations with a three-panel desktop chat layout
 - **Integration points prepared** (not connected): Supabase, LiveKit, Hugging Face, Cloudflare
   (`src/integrations/`, configured via `.env.local` — see `.env.example`)
 
@@ -36,28 +35,30 @@ npm run dev        # start the dev server (http://localhost:5173)
 | `npm run lint`      | ESLint (flat config, strict TS)      |
 | `npm run preview`   | Preview the production build         |
 
-## What's included (Batch 1)
+## What's included
 
-- **App shell** — responsive sidebar, top bar (search, notifications, theme switch, profile menu),
-  mobile drawer + bottom tab bar
-- **Dashboard** — welcome hero, quick actions, stats, recent conversations, quick translation panel,
-  recent calls, favorite languages
-- **Messages** — conversation list, individual & group chats, composer, voice-message UI, original +
-  demo-translated message display, auto-translate preference
-- **Translation** — language pair selector with swap, copy/clear/listen controls, history, and an
-  honest demo phrasebook (Bangla, English, Arabic, Hindi, Spanish, French, Chinese, Japanese + 16 more)
-- **Voice Translation** — interactive recording prototype with clearly simulated sessions
-- **Live Conversation** — multilingual room UI with participants and live captions (preview room)
-- **Calls, Contacts, Groups, Media & Files, Settings, Profile** — all with realistic sample content
-- **Light & dark themes** with a working switch (light / dark / system)
+- **Three-panel chat layout** (desktop): left navigation (Chats, Translation, Voice, Calls, Contacts,
+  Groups, Settings), middle conversation list with search, right conversation panel
+- **Chat experience**: message bubbles with read receipts, demo translations under original text,
+  auto-translate preference per conversation, voice-message UI, attachment/emoji controls,
+  new-chat contact picker
+- **Translation**: language pair selector with swap, copy/clear/listen controls, history — powered by
+  an honest **demo phrasebook** (unmatched text shows no fake output)
+- **Voice**: interactive recording prototype with clearly simulated sessions
+- **Calls / Contacts / Groups / Settings**: simple, focused screens
+- **Light & dark themes** with a working switch
+- **Responsive**: three-panel desktop → compact tablet rail → WhatsApp-style mobile flow
+  (chat list first, conversation as a full screen, bottom tab bar)
 
 ## Honest limitations
 
 - Translations come from a **preset demo phrasebook** and are labelled "Demo" — no AI provider is
-  connected, and unmatched text shows no fake output.
-- Calls, live rooms, voice capture and sign-in are **interface previews** only. Their controls show
+  connected.
+- Calls, voice capture, attachments and sign-out are **interface previews**: their controls show
   explanatory notices instead of pretending to work.
-- All content is fictional demo data stored in `src/lib/demo-data.ts`.
+- New chats and groups are created **locally in the browser session** and labelled as demo data.
+- All people, conversations and calls are fictional demo content (`src/lib/demo-data.ts`); a few
+  avatar images are AI-generated for the demo.
 
 ## Environment
 
@@ -66,5 +67,5 @@ run the UI, and no keys are ever committed.
 
 ## Roadmap
 
-- **Batch 2** — Supabase authentication, user profiles, database foundation
+- **Next** — Supabase authentication, user profiles, database foundation
 - **Later** — LiveKit calls & rooms, Hugging Face translation/speech, Cloudflare R2 media storage

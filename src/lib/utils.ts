@@ -65,3 +65,13 @@ export function formatToday(date: Date = new Date()): string {
     day: 'numeric',
   })
 }
+
+/** Copy text to the clipboard with graceful fallback. */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
