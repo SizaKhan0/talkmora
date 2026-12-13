@@ -95,6 +95,9 @@ function friendlyError(error: { message?: string } | null): string {
   if (/invalid login credentials/i.test(message)) return 'Incorrect email or password.'
   if (/already registered/i.test(message)) return 'An account with this email already exists.'
   if (/password should be at least/i.test(message)) return 'Password must be at least 6 characters.'
+  if (/password should contain at least one character of each/i.test(message)) {
+    return 'Password must include at least one lowercase letter, one uppercase letter, and one number.'
+  }
   if (/email not confirmed/i.test(message)) return 'Please confirm your email first — check your inbox.'
   if (/rate limit/i.test(message)) return 'Too many attempts. Please wait a moment and try again.'
   if (/duplicate key value/i.test(message)) return 'That username is already taken.'
