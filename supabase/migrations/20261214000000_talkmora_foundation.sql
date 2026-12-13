@@ -3,6 +3,10 @@
 
 create extension if not exists pgcrypto;
 
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text unique,
@@ -126,6 +130,41 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+
+-- RLS helper functions avoid recursive policies on conversation_members.
+create or replace function private.is_conversation_member(target_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.conversation_members cm
+    where cm.conversation_id = target_conversation_id
+      and cm.user_id = (select auth.uid())
+  );
+$;
+
+create or replace function private.is_conversation_creator(target_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.conversations c
+    where c.id = target_conversation_id
+      and c.created_by = (select auth.uid())
+  );
+$;
+
+revoke all on function private.is_conversation_member(uuid) from public;
+revoke all on function private.is_conversation_creator(uuid) from public;
+grant execute on function private.is_conversation_member(uuid) to authenticated;
+grant execute on function private.is_conversation_creator(uuid) to authenticated;
+
 alter table public.profiles enable row level security;
 alter table public.user_settings enable row level security;
 alter table public.conversations enable row level security;
@@ -159,10 +198,7 @@ create policy "users update own settings"
 drop policy if exists "members read conversations" on public.conversations;
 create policy "members read conversations"
   on public.conversations for select to authenticated
-  using (exists (
-    select 1 from public.conversation_members cm
-    where cm.conversation_id = id and cm.user_id = (select auth.uid())
-  ));
+  using (private.is_conversation_member(id));
 drop policy if exists "users create conversations" on public.conversations;
 create policy "users create conversations"
   on public.conversations for insert to authenticated
@@ -176,20 +212,11 @@ create policy "conversation owners update conversations"
 drop policy if exists "members read conversation membership" on public.conversation_members;
 create policy "members read conversation membership"
   on public.conversation_members for select to authenticated
-  using (exists (
-    select 1 from public.conversation_members mine
-    where mine.conversation_id = conversation_id and mine.user_id = (select auth.uid())
-  ));
+  using (private.is_conversation_member(conversation_id));
 drop policy if exists "creator adds conversation members" on public.conversation_members;
 create policy "creator adds conversation members"
   on public.conversation_members for insert to authenticated
-  with check (
-    user_id = (select auth.uid())
-    or exists (
-      select 1 from public.conversations c
-      where c.id = conversation_id and c.created_by = (select auth.uid())
-    )
-  );
+  with check (private.is_conversation_creator(conversation_id));
 drop policy if exists "users leave conversations" on public.conversation_members;
 create policy "users leave conversations"
   on public.conversation_members for delete to authenticated
@@ -198,19 +225,13 @@ create policy "users leave conversations"
 drop policy if exists "members read messages" on public.messages;
 create policy "members read messages"
   on public.messages for select to authenticated
-  using (exists (
-    select 1 from public.conversation_members cm
-    where cm.conversation_id = conversation_id and cm.user_id = (select auth.uid())
-  ));
+  using (private.is_conversation_member(conversation_id));
 drop policy if exists "members send own messages" on public.messages;
 create policy "members send own messages"
   on public.messages for insert to authenticated
   with check (
     sender_id = (select auth.uid())
-    and exists (
-      select 1 from public.conversation_members cm
-      where cm.conversation_id = conversation_id and cm.user_id = (select auth.uid())
-    )
+    and private.is_conversation_member(conversation_id)
   );
 drop policy if exists "senders update own messages" on public.messages;
 create policy "senders update own messages"
