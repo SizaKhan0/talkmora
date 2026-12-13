@@ -32,6 +32,10 @@ export function ResetPassword() {
       setError('Password must be at least 6 characters.')
       return
     }
+    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must include at least one lowercase letter, one uppercase letter, and one number.')
+      return
+    }
     if (password !== confirm) {
       setError('Passwords do not match.')
       return
@@ -94,6 +98,7 @@ export function ResetPassword() {
             required
             autoComplete="new-password"
             placeholder="At least 6 characters"
+            hint="Include lowercase, uppercase, and a number."
             icon={<Lock className="h-4 w-4" />}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
