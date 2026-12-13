@@ -2,10 +2,32 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, LogOut, Moon, Settings as SettingsIcon, Sun, UserRound, Users, MoreVertical } from 'lucide-react'
 import { currentUser } from '../../lib/demo-data'
+import { useAuth } from '../../lib/auth'
 import { useTheme } from '../../lib/theme'
 import { cn } from '../../lib/utils'
 import { showToast } from '../ui/Toast'
 import { Avatar } from '../ui/Avatar'
+
+/** Display identity: real profile when signed in, demo user otherwise. */
+function useDisplayUser() {
+  const { mode, user, profile, signOut } = useAuth()
+  const displayName = profile?.displayName || user?.email?.split('@')[0] || currentUser.name
+  const photo = profile?.photoUrl ?? undefined
+  const email = user?.email ?? currentUser.email
+
+  async function handleSignOut() {
+    if (mode === 'live') {
+      await signOut()
+    } else {
+      showToast(
+        'Sign out is not connected yet',
+        'Accounts arrive with the Supabase batch. This preview runs on demo data — no session to sign out of.',
+      )
+    }
+  }
+
+  return { displayName, photo, email, handleSignOut }
+}
 
 /**
  * The top-right control cluster from the reference design:
@@ -13,6 +35,7 @@ import { Avatar } from '../ui/Avatar'
  */
 export function UserControls({ className }: { className?: string }) {
   const { resolved, setTheme } = useTheme()
+  const { displayName, photo } = useDisplayUser()
 
   return (
     <div className={cn('flex items-center gap-1.5', className)}>
@@ -27,7 +50,7 @@ export function UserControls({ className }: { className?: string }) {
       </button>
 
       <div className="relative">
-        <Avatar name={currentUser.name} size="sm" status="online" className="ring-2 ring-transparent" />
+        <Avatar name={displayName} photo={photo} size="sm" status="online" className="ring-2 ring-transparent" />
       </div>
 
       <OptionsMenu />
@@ -36,6 +59,7 @@ export function UserControls({ className }: { className?: string }) {
 }
 
 function OptionsMenu() {
+  const { handleSignOut } = useDisplayUser()
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
@@ -92,10 +116,7 @@ function OptionsMenu() {
             label={<span className="text-danger">Sign out</span>}
             onClick={() => {
               setOpen(false)
-              showToast(
-                'Sign out is not connected yet',
-                'Accounts arrive with the Supabase batch. This preview runs on demo data — no session to sign out of.',
-              )
+              void handleSignOut()
             }}
           />
         </div>
@@ -127,6 +148,7 @@ function MenuItem({
 
 /** Small helper used in the sidebar user chip. */
 export function UserChipMenu({ onNavigate }: { onNavigate: (to: string) => void }) {
+  const { displayName, photo, handleSignOut } = useDisplayUser()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -147,9 +169,9 @@ export function UserChipMenu({ onNavigate }: { onNavigate: (to: string) => void 
         onClick={() => setOpen((value) => !value)}
         className="tm-focus flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-ink/[0.05]"
       >
-        <Avatar name={currentUser.name} size="sm" status="online" />
+        <Avatar name={displayName} photo={photo} size="sm" status="online" />
         <div className="min-w-0 flex-1 lg:block hidden">
-          <p className="truncate text-[13px] font-semibold text-cream">{currentUser.name}</p>
+          <p className="truncate text-[13px] font-semibold text-cream">{displayName}</p>
           <p className="flex items-center gap-1 text-[11px] text-cream/80">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Online
           </p>
@@ -181,10 +203,7 @@ export function UserChipMenu({ onNavigate }: { onNavigate: (to: string) => void 
             label={<span className="text-danger">Sign out</span>}
             onClick={() => {
               setOpen(false)
-              showToast(
-                'Sign out is not connected yet',
-                'Accounts arrive with the Supabase batch. This preview runs on demo data — no session to sign out of.',
-              )
+              void handleSignOut()
             }}
           />
         </div>

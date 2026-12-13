@@ -1,0 +1,244 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import type { Session, User } from '@supabase/supabase-js'
+import { isSupabaseConfigured, supabase, type ProfileRow } from './supabase'
+
+/** Public profile shape used by the UI. */
+export interface AppProfile {
+  id: string
+  username: string | null
+  displayName: string
+  photoUrl: string | null
+  bio: string | null
+  country: string | null
+  preferredLanguage: string
+  onlineStatus: string
+  lastSeenAt: string | null
+  createdAt: string
+}
+
+export interface AuthError {
+  message: string
+}
+
+interface SignUpResult {
+  /** True when the user must confirm their email before signing in. */
+  needsVerification: boolean
+}
+
+export interface ProfilePatch {
+  displayName?: string
+  username?: string
+  photoUrl?: string | null
+  bio?: string | null
+  country?: string | null
+  preferredLanguage?: string
+}
+
+interface AuthContextValue {
+  /** 'live' when Supabase is configured, otherwise 'demo' (no auth available). */
+  mode: 'live' | 'demo'
+  /** True once the initial session lookup has finished. */
+  initialized: boolean
+  session: Session | null
+  user: User | null
+  profile: AppProfile | null
+  profileLoading: boolean
+  signUp: (email: string, password: string, displayName: string) => Promise<AuthError | SignUpResult>
+  signIn: (email: string, password: string) => Promise<AuthError | null>
+  signOut: () => Promise<void>
+  resetPassword: (email: string) => Promise<AuthError | null>
+  updatePassword: (newPassword: string) => Promise<AuthError | null>
+  updateProfile: (patch: ProfilePatch) => Promise<AuthError | null>
+  refreshProfile: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+function toAppProfile(row: ProfileRow): AppProfile {
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name ?? '',
+    photoUrl: row.photo_url,
+    bio: row.bio,
+    country: row.country,
+    preferredLanguage: row.preferred_language ?? 'en',
+    onlineStatus: row.online_status ?? 'offline',
+    lastSeenAt: row.last_seen_at,
+    createdAt: row.created_at,
+  }
+}
+
+function friendlyError(error: { message?: string } | null): string {
+  const message = error?.message ?? 'Something went wrong. Please try again.'
+  // Map common Supabase auth messages to human copy.
+  if (/invalid login credentials/i.test(message)) return 'Incorrect email or password.'
+  if (/already registered/i.test(message)) return 'An account with this email already exists.'
+  if (/password should be at least/i.test(message)) return 'Password must be at least 6 characters.'
+  if (/email not confirmed/i.test(message)) return 'Please confirm your email first — check your inbox.'
+  if (/rate limit/i.test(message)) return 'Too many attempts. Please wait a moment and try again.'
+  if (/duplicate key value/i.test(message)) return 'That username is already taken.'
+  return message
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null)
+  const [initialized, setInitialized] = useState(!isSupabaseConfigured)
+  const [profile, setProfile] = useState<AppProfile | null>(null)
+  const [profileLoading, setProfileLoading] = useState(false)
+
+  const loadProfile = useCallback(async (userId: string) => {
+    if (!supabase) return
+    setProfileLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle()
+      if (error) {
+        // RLS or connectivity problems must never fake a profile.
+        setProfile(null)
+        return
+      }
+      setProfile(data ? toAppProfile(data as ProfileRow) : null)
+    } finally {
+      setProfileLoading(false)
+    }
+  }, [])
+
+  // Initial session + auth state listener (persistent sessions).
+  useEffect(() => {
+    if (!supabase) return undefined
+
+    let cancelled = false
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return
+      setSession(data.session ?? null)
+      setInitialized(true)
+      if (data.session?.user) void loadProfile(data.session.user.id)
+    })
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession ?? null)
+      setInitialized(true)
+      if (nextSession?.user) {
+        void loadProfile(nextSession.user.id)
+      } else {
+        setProfile(null)
+      }
+      // Keep lint happy about unused event name while staying informative.
+      void event
+    })
+
+    return () => {
+      cancelled = true
+      subscription.subscription.unsubscribe()
+    }
+  }, [loadProfile])
+
+  const signUp = useCallback<AuthContextValue['signUp']>(
+    async (email, password, displayName) => {
+      if (!supabase) return { message: 'Supabase is not configured.' }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: displayName },
+          emailRedirectTo: `${window.location.origin}/reset-password`,
+        },
+      })
+      if (error) return { message: friendlyError(error) }
+      // With email confirmation on, no session is returned yet.
+      return { needsVerification: !data.session }
+    },
+    [],
+  )
+
+  const signIn = useCallback<AuthContextValue['signIn']>(async (email, password) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return
+    await supabase.auth.signOut()
+    setProfile(null)
+  }, [])
+
+  const resetPassword = useCallback<AuthContextValue['resetPassword']>(async (email) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const updatePassword = useCallback<AuthContextValue['updatePassword']>(async (newPassword) => {
+    if (!supabase) return { message: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    return error ? { message: friendlyError(error) } : null
+  }, [])
+
+  const updateProfile = useCallback<AuthContextValue['updateProfile']>(
+    async (patch) => {
+      if (!supabase || !session?.user) return { message: 'You must be signed in.' }
+      const userId = session.user.id
+      const row = {
+        display_name: patch.displayName ?? undefined,
+        username: patch.username ? patch.username.trim().toLowerCase() : undefined,
+        photo_url: patch.photoUrl === undefined ? undefined : patch.photoUrl || null,
+        bio: patch.bio === undefined ? undefined : patch.bio || null,
+        country: patch.country === undefined ? undefined : patch.country || null,
+        preferred_language: patch.preferredLanguage ?? undefined,
+      }
+      // Upsert keeps the flow working even if the signup trigger is missing.
+      const { error } = await supabase.from('profiles').upsert({ id: userId, ...row })
+      if (error) return { message: friendlyError(error) }
+      await loadProfile(userId)
+      return null
+    },
+    [session, loadProfile],
+  )
+
+  const refreshProfile = useCallback(async () => {
+    if (session?.user) await loadProfile(session.user.id)
+  }, [session, loadProfile])
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      mode: isSupabaseConfigured ? 'live' : 'demo',
+      initialized,
+      session,
+      user: session?.user ?? null,
+      profile,
+      profileLoading,
+      signUp,
+      signIn,
+      signOut,
+      resetPassword,
+      updatePassword,
+      updateProfile,
+      refreshProfile,
+    }),
+    [initialized, session, profile, profileLoading, signUp, signIn, signOut, resetPassword, updatePassword, updateProfile, refreshProfile],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext)
+  if (!context) throw new Error('useAuth must be used inside <AuthProvider>')
+  return context
+}

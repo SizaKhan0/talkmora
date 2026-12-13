@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { CheckCircle2, Circle, Globe, KeyRound, Languages, Shield, Sparkles, Volume2 } from 'lucide-react'
+import { CheckCircle2, Circle, Globe, KeyRound, Languages, Shield, Sparkles, Volume2, Loader2, LogOut, Camera } from 'lucide-react'
 import { currentUser } from '../lib/demo-data'
 import { integrations } from '../integrations/config'
 import { useTheme, type ThemePreference } from '../lib/theme'
+import { useAuth } from '../lib/auth'
 import { cn } from '../lib/utils'
 import { LanguageSelect } from '../components/LanguageSelect'
 import { PageFrame } from '../components/PageFrame'
 import { Avatar } from '../components/ui/Avatar'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Input'
 import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { showToast } from '../components/ui/Toast'
@@ -44,31 +46,191 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 /* ── Account ──────────────────────────────────────────────────────────── */
 
 function AccountSection() {
+  const { mode, user, profile, profileLoading, updateProfile, signOut } = useAuth()
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+
+  const [displayName, setDisplayName] = useState('')
+  const [username, setUsername] = useState('')
+  const [bio, setBio] = useState('')
+  const [country, setCountry] = useState('')
+  const [language, setLanguage] = useState('en')
+  const [photoUrl, setPhotoUrl] = useState('')
+
+  function startEditing() {
+    setDisplayName(profile?.displayName ?? '')
+    setUsername(profile?.username ?? '')
+    setBio(profile?.bio ?? '')
+    setCountry(profile?.country ?? '')
+    setLanguage(profile?.preferredLanguage ?? 'en')
+    setPhotoUrl(profile?.photoUrl ?? '')
+    setError(null)
+    setSaved(false)
+    setEditing(true)
+  }
+
+  async function save() {
+    setError(null)
+    setSaved(false)
+    setSaving(true)
+    const result = await updateProfile({
+      displayName: displayName.trim(),
+      username: username.trim(),
+      bio: bio.trim(),
+      country: country.trim(),
+      preferredLanguage: language,
+      photoUrl: photoUrl.trim(),
+    })
+    setSaving(false)
+    if (result) {
+      setError(result.message)
+      return
+    }
+    setSaved(true)
+    setEditing(false)
+    showToast('Profile updated', 'Your profile changes were saved to your account.')
+  }
+
+  if (mode === 'demo') {
+    return (
+      <Section title="Account">
+        <div className="flex items-center gap-3">
+          <Avatar name={currentUser.name} size="lg" status="online" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-ink">{currentUser.name}</p>
+            <p className="truncate text-xs text-ink-muted">{currentUser.email}</p>
+            <p className="truncate text-xs text-ink-muted">{currentUser.role} · {currentUser.location}</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              showToast(
+                'Authentication is not configured',
+                'Add Supabase environment variables to .env.local to create a real account and edit your profile.',
+              )
+            }
+          >
+            Edit profile
+          </Button>
+        </div>
+        <div className="rounded-xl bg-raised px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-secondary">
+          You are using a <strong className="text-ink">demo profile</strong> — Supabase is not
+          configured in this environment, so no real authentication is active. The screens below show
+          exactly how accounts will work once connected.
+        </div>
+      </Section>
+    )
+  }
+
   return (
     <Section title="Account">
       <div className="flex items-center gap-3">
-        <Avatar name={currentUser.name} size="lg" status="online" />
+        <Avatar
+          name={profile?.displayName || user?.email || 'User'}
+          photo={profile?.photoUrl ?? undefined}
+          size="lg"
+          status="online"
+        />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-ink">{currentUser.name}</p>
-          <p className="truncate text-xs text-ink-muted">{currentUser.email}</p>
-          <p className="truncate text-xs text-ink-muted">{currentUser.role} · {currentUser.location}</p>
+          <p className="truncate text-sm font-semibold text-ink">
+            {profile?.displayName || 'Your profile'}
+            {profileLoading ? <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-ink-muted" /> : null}
+          </p>
+          <p className="truncate text-xs text-ink-muted">
+            {profile?.username ? `@${profile.username}` : 'no username yet'} · {user?.email}
+          </p>
+          <p className="truncate text-[11px] text-ink-muted">
+            {profile?.country ? `${profile.country} · ` : ''}
+            {profile?.preferredLanguage ? `Preferred language: ${profile.preferredLanguage.toUpperCase()}` : ''}
+            {profile?.createdAt ? ` · Joined ${new Date(profile.createdAt).toLocaleDateString()}` : ''}
+          </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            showToast(
-              'Editing profiles arrives with accounts',
-              'Profile editing needs user accounts and database storage (Supabase batch). This preview uses demo data.',
-            )
-          }
-        >
-          Edit profile
-        </Button>
+        {!editing ? (
+          <Button variant="outline" size="sm" onClick={startEditing}>
+            Edit profile
+          </Button>
+        ) : null}
       </div>
-      <div className="rounded-xl bg-raised px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-secondary">
-        You are using a <strong className="text-ink">demo profile</strong> — no real authentication is
-        active. Sign-in arrives with the Supabase batch.
+
+      {profile?.bio && !editing ? (
+        <p className="rounded-xl bg-raised px-3.5 py-2.5 text-xs leading-relaxed text-ink-secondary">
+          {profile.bio}
+        </p>
+      ) : null}
+
+      {editing ? (
+        <div className="space-y-3 rounded-2xl border border-line p-4">
+          {error ? (
+            <p className="rounded-xl border border-accent-strong/30 bg-accent/10 px-3.5 py-2.5 text-xs text-accent-strong">
+              {error}
+            </p>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your name" />
+            <Input
+              label="Username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value.toLowerCase())}
+              placeholder="a-z, 0-9 and _ (3–30)"
+              hint="Unique across TalkMora."
+            />
+          </div>
+          <Input label="Bio" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="A short line about you" hint={`${bio.length}/500`} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. Bangladesh" />
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-ink-secondary">Preferred language</p>
+              <LanguageSelect value={language} onChange={setLanguage} />
+            </div>
+          </div>
+          <Input
+            label="Profile photo URL"
+            value={photoUrl}
+            onChange={(e) => setPhotoUrl(e.target.value)}
+            placeholder="https://…"
+            icon={<Camera className="h-4 w-4" />}
+            hint="A public image URL. File uploads arrive with Cloudflare R2 storage."
+          />
+          <div className="flex items-center gap-2 pt-1">
+            <Button size="sm" onClick={save} disabled={saving}>
+              {saving ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…
+                </>
+              ) : (
+                'Save changes'
+              )}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={saving}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {saved && !editing ? (
+        <p className="flex items-center gap-1.5 text-xs text-accent-strong">
+          <CheckCircle2 className="h-3.5 w-3.5" /> Profile updated successfully.
+        </p>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-raised px-3.5 py-2.5">
+        <p className="text-[11px] leading-relaxed text-ink-secondary">
+          Your email <strong className="text-ink">{user?.email}</strong> is private — it is never shown
+          to other members. Sign-in security is managed by Supabase.
+        </p>
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={() => {
+            void signOut()
+          }}
+        >
+          <LogOut className="h-3.5 w-3.5" /> Sign out
+        </Button>
       </div>
     </Section>
   )
@@ -82,6 +244,12 @@ function LanguageSection() {
 
   return (
     <Section title="Language & translation">
+      <div className="rounded-xl bg-raised px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-secondary">
+        <strong className="text-ink">About messaging:</strong> the chat screen currently shows{' '}
+        <strong className="text-ink">demo conversations</strong> — clearly marked with a Demo label —
+        and never mixes them with real account data. Real backend messaging and automatic translation
+        arrive with the next batches; your profile and settings here are real account data.
+      </div>
       <SettingRow label="Interface language" icon={<Globe className="h-4 w-4" />}>
         <Select
           aria-label="Interface language"

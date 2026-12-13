@@ -2,6 +2,7 @@ import { CheckCheck, SquarePen } from 'lucide-react'
 import type { DemoConversation } from '../../lib/demo-data'
 import { cn } from '../../lib/utils'
 import { Avatar } from '../ui/Avatar'
+import { Badge } from '../ui/Badge'
 import { IconButton } from '../ui/IconButton'
 import { SearchInput } from '../ui/SearchInput'
 
@@ -40,7 +41,10 @@ export function ChatList({
 
       {/* Heading */}
       <div className="flex items-center justify-between px-5 pb-1 pt-3">
-        <h2 className="text-xl font-semibold tracking-tight text-ink">Chats</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl font-semibold tracking-tight text-ink">Chats</h2>
+          <Badge tone="demo">Demo messages</Badge>
+        </div>
         <IconButton
           label="New chat"
           icon={<SquarePen className="h-[19px] w-[19px]" />}
