@@ -26,6 +26,10 @@ export function Register() {
       setError('Password must be at least 6 characters.')
       return
     }
+    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must include at least one lowercase letter, one uppercase letter, and one number.')
+      return
+    }
     setLoading(true)
     const result = await signUp(email.trim(), password, displayName.trim())
     setLoading(false)
@@ -114,7 +118,7 @@ export function Register() {
             required
             autoComplete="new-password"
             placeholder="At least 6 characters"
-            hint="Use 6+ characters. A strong, unique password keeps your account safe."
+            hint="Use 6+ characters, including lowercase, uppercase, and a number."
             icon={<Lock className="h-4 w-4" />}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
