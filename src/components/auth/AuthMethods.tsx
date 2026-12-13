@@ -44,6 +44,17 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
     setOtpSent(true)
   }
 
+  async function resendOtp() {
+    setError(null)
+    setLoading(true)
+    const result = method === 'email'
+      ? await sendEmailOtp(email, displayName)
+      : await sendPhoneOtp(phone, displayName)
+    setLoading(false)
+    if (result) setError(result.message)
+    else setOtp('')
+  }
+
   async function confirmOtp(event: React.FormEvent) {
     event.preventDefault()
     if (!/^\d{6}$/.test(otp.trim())) {
@@ -187,7 +198,7 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
               <Button type="submit" fullWidth size="lg" disabled={loading}>
                 {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Verifying…</> : 'Verify & continue'}
               </Button>
-              <Button type="button" fullWidth variant="ghost" disabled={loading} onClick={() => { setOtp(''); void requestOtp(new Event('submit') as unknown as React.FormEvent) }}>
+              <Button type="button" fullWidth variant="ghost" disabled={loading} onClick={() => { void resendOtp() }}>
                 Resend code
               </Button>
             </form>
