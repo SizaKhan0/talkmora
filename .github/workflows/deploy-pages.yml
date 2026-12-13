@@ -36,10 +36,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK' }}
       - name: SPA fallback so deep links (/login, /reset-password) load the app
         run: cp dist/index.html dist/404.html
-      # Pages is enabled by the repository owner in Settings → Pages.
-      # Skip configure-pages here: the connected GitHub App cannot create the
-      # Pages site through the admin endpoint, while the owner has already
-      # selected GitHub Actions as the Pages source.
+      # The repository owner has now enabled GitHub Pages with GitHub Actions.
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
