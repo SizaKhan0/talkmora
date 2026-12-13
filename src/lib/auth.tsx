@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         options: {
           data: { display_name: displayName },
-          emailRedirectTo: `${window.location.origin}/reset-password`,
+          emailRedirectTo: `${window.location.origin}/login?verified=1`,
         },
       })
       if (error) return { message: friendlyError(error) }
