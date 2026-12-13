@@ -29,8 +29,11 @@ jobs:
         env:
           VITE_BASE: /talkmora/
           VITE_PUBLIC_APP_URL: https://sizakhan0.github.io/talkmora
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Repository secrets take precedence; the fallbacks are the *publishable*
+          # client config (already public in every visitor's JS bundle). Never any
+          # service-role/secret key.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK' }}
       - name: SPA fallback so deep links (/login, /reset-password) load the app
         run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
