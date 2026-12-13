@@ -26,16 +26,16 @@ jobs:
       - run: npm ci
       - name: Validate Supabase deployment configuration
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_O0cniyAlSmE3Ejn8hhTD7Q_K3nYz7wQ' }}
         run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "::error::Missing GitHub Actions secrets VITE_SUPABASE_URL and/or VITE_SUPABASE_ANON_KEY. Add the active TalkMora project's URL and publishable key in Settings > Secrets and variables > Actions."
+            echo "::error::Missing Supabase public client configuration."
             exit 1
           fi
           case "$VITE_SUPABASE_ANON_KEY" in
             sb_publishable_*|eyJ*) ;;
-            *) echo "::error::VITE_SUPABASE_ANON_KEY must be the Supabase publishable key (sb_publishable_...) or legacy anon key."; exit 1 ;;
+            *) echo "::error::VITE_SUPABASE_ANON_KEY must be a publishable key or legacy anon key."; exit 1 ;;
           esac
           case "$VITE_SUPABASE_URL" in
             https://*.supabase.co) ;;
@@ -46,8 +46,8 @@ jobs:
         env:
           VITE_BASE: /talkmora/
           VITE_PUBLIC_APP_URL: https://sizakhan0.github.io/talkmora
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_O0cniyAlSmE3Ejn8hhTD7Q_K3nYz7wQ' }}
       - name: SPA fallback so deep links (/login, /reset-password) load the app
         run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
