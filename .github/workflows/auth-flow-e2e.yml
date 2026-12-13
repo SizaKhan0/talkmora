@@ -21,8 +21,8 @@ jobs:
       - name: Run auth flow E2E
         run: node scripts/auth-flow-e2e.mjs
         env:
-          # Repository secrets take precedence over the publishable fallbacks
-          # (publishable client config only — never a service-role/secret key).
+          # Repository secrets take precedence. This fallback is the active
+          # Supabase project's public publishable key, never a service-role key.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_O0cniyAlSmE3Ejn8hhTD7Q_K3nYz7wQ' }}
           VITE_PUBLIC_APP_URL: https://sizakhan0.github.io/talkmora
