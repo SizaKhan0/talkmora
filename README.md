@@ -5,10 +5,10 @@
 TalkMora is an international multilingual communication platform — a clean, WhatsApp-inspired
 messaging experience with built-in translation, voice translation and (planned) multilingual calls.
 
-> **Current status: UI foundation — WhatsApp-inspired minimal interface.**
-> The chat interface, translation, voice, calls, contacts, groups and settings screens are live with
-> realistic demo data. Nothing in this build pretends to be a working backend: demo outputs are
-> clearly labelled, and every unimplemented control explains what is missing.
+> **Current status: UI + authentication code + database migration foundation.**
+> The minimal chat UI, public sign-in/register screens, password recovery flow, profile handling and
+> database schema are in the repository. A new TalkMora Supabase project still needs to be provisioned
+> and configured before real accounts or persistent chat data can run.
 
 ## Brand palette — TalkMora signature colors
 
@@ -28,7 +28,8 @@ tints for accessibility). No unrelated accent colors are used.
 - **Tailwind CSS** — design tokens for the Deep Navy / Champagne Cream / Caramel Bronze /
   Slate Blue luxury palette, in light and dark themes
 - **React Router** — 7 destinations with a three-panel desktop chat layout
-- **Integration points prepared** (not connected): Supabase, LiveKit, Hugging Face, Cloudflare
+- **Supabase integration code prepared** for auth, profiles and settings; project connection is pending
+- **Integration points prepared** (not connected): LiveKit, Hugging Face and Cloudflare
   (`src/integrations/`, configured via `.env.local` — see `.env.example`)
 
 ## Getting started
@@ -80,5 +81,5 @@ run the UI, and no keys are ever committed.
 
 ## Roadmap
 
-- **Next** — Supabase authentication, user profiles, database foundation
-- **Later** — LiveKit calls & rooms, Hugging Face translation/speech, Cloudflare R2 media storage
+- **Next** — create the TalkMora Supabase project, apply `supabase/migrations/20261214000000_talkmora_foundation.sql`, configure auth redirects and environment variables, then verify signup/login/reset and profile persistence
+- **Later** — persistent chat UI integration, LiveKit calls & rooms, no-cost Hugging Face translation/speech evaluation, media storage
