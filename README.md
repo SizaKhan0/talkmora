@@ -35,10 +35,12 @@ Both light and dark themes use this signature palette with accessible text-safe 
 
 - Responsive three-panel desktop chat layout and compact mobile navigation
 - Chats, Translation, Voice, Calls, Contacts, Groups and Settings destinations
-- Public sign-in, registration, email-verification redirect, forgot-password and reset-password screens
+- Passwordless authentication entry points: Google OAuth, phone-number SMS OTP, and email six-digit OTP (provider dashboard setup and live delivery tests still required)
 - Profile and preference management UI
 - Supabase data-access layer and SQL foundation migration
 - Light/dark theme switch and responsive layouts
+
+Provider setup instructions: [docs/AUTH_PROVIDER_SETUP.md](docs/AUTH_PROVIDER_SETUP.md).
 
 ## Current limitations — do not mistake previews for production features
 
@@ -46,7 +48,7 @@ Both light and dark themes use this signature palette with accessible text-safe 
 - **Voice:** recording/translation flow is simulated; speech recognition and generated speech are not connected.
 - **Calls:** call UI/history foundation only; LiveKit calling, translated live captions and group rooms are not connected.
 - **Media:** attachment controls are not a production upload pipeline; Cloudflare R2 is not connected.
-- **Authentication:** application code and public deployment configuration exist, but signup confirmation, SMTP delivery, login, logout and recovery must pass live end-to-end tests before being marked complete.
+- **Authentication:** Google OAuth, email OTP and phone SMS OTP flows are implemented in the app. Live provider setup is still required: configure Google OAuth credentials, change Supabase's Magic Link email template to render `{{ .Token }}`, and connect an SMS provider. Phone SMS may incur per-message charges. Do not mark live auth as verified until real OTP delivery and OAuth callback tests pass.
 - **Database:** schema and RLS foundations are in the repository. The live project's migration history must be checked before applying any SQL; never re-apply an existing migration or overwrite user data.
 
 ## Local development
@@ -68,7 +70,7 @@ Copy `.env.example` to `.env.local` for local Supabase configuration. Only a pub
 
 ## Remaining roadmap
 
-1. Verify live Supabase auth end-to-end: signup → confirmation email → login → logout → forgot password → reset → login with new password.
+1. Finish provider setup and verify live auth end-to-end: Google OAuth; email OTP delivery/verification; phone SMS OTP delivery/verification; logout; profile creation; and RLS isolation.
 2. Verify profile creation/editing and RLS-isolated data access with separate test accounts.
 3. Complete persistent chat, contact and group workflows; test message delivery and read state.
 4. Connect a genuinely usable no-cost text-translation provider and add provider/error/rate-limit handling.
