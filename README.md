@@ -2,84 +2,77 @@
 
 **Speak Freely. Connect Globally.**
 
-TalkMora is an international multilingual communication platform — a clean, WhatsApp-inspired
-messaging experience with built-in translation, voice translation and (planned) multilingual calls.
+TalkMora is an international multilingual communication platform with a clean, mobile-first messaging experience and a premium, distinctive visual identity.
 
-> **Current status: UI + authentication code + database migration foundation.**
-> The minimal chat UI, public sign-in/register screens, password recovery flow, profile handling and
-> database schema are in the repository. A new TalkMora Supabase project still needs to be provisioned
-> and configured before real accounts or persistent chat data can run.
+> **Current status (14 Dec 2026):** The React + TypeScript application is deployed to GitHub Pages. The latest production build, TypeScript check and ESLint workflow passed. Supabase client configuration is injected into the Pages build, and the repository contains authentication flows plus database access/migration foundations. **Live signup, email delivery, password recovery and cross-user data flows still require end-to-end verification**; a successful build is not proof that those flows work.
 
-## Brand palette — TalkMora signature colors
+## Live preview
+
+- **Website:** https://sizakhan0.github.io/talkmora/
+- **Deployment workflow:** https://github.com/SizaKhan0/talkmora/actions/workflows/deploy-pages.yml
+- **Quality workflow:** https://github.com/SizaKhan0/talkmora/actions/workflows/ci.yml
+
+## Brand palette
 
 | Role | Color | Hex |
 | ---- | ----- | --- |
-| Primary identity, sidebar & navigation | Deep Navy | `#152840` |
-| Light backgrounds & soft surfaces | Champagne Cream | `#F0D5AF` |
-| Highlights, premium details & accents | Caramel Bronze | `#B67A42` |
-| Secondary UI, muted icons & borders | Slate Blue | `#647789` |
+| Primary identity, navigation | Deep Navy | `#152840` |
+| Light surfaces | Champagne Cream | `#F0D5AF` |
+| Premium highlights | Caramel Bronze | `#B67A42` |
+| Secondary UI and borders | Slate Blue | `#647789` |
 
-Light and dark themes are both built from these four signature colors (with text-safe
-tints for accessibility). No unrelated accent colors are used.
+Both light and dark themes use this signature palette with accessible text-safe tints.
 
 ## Stack
 
-- **Vite + React 18 + TypeScript** — fast, typed frontend foundation
-- **Tailwind CSS** — design tokens for the Deep Navy / Champagne Cream / Caramel Bronze /
-  Slate Blue luxury palette, in light and dark themes
-- **React Router** — 7 destinations with a three-panel desktop chat layout
-- **Supabase integration code prepared** for auth, profiles and settings; project connection is pending
-- **Integration points prepared** (not connected): LiveKit, Hugging Face and Cloudflare
-  (`src/integrations/`, configured via `.env.local` — see `.env.example`)
+- Vite + React 18 + TypeScript
+- Tailwind CSS and React Router
+- Supabase JS client for authentication and user-scoped data access (RLS)
+- GitHub Actions + GitHub Pages deployment
+- Integration points prepared, but not connected: LiveKit, Hugging Face translation/speech, and Cloudflare media services
 
-## Getting started
+## Included in the current application
+
+- Responsive three-panel desktop chat layout and compact mobile navigation
+- Chats, Translation, Voice, Calls, Contacts, Groups and Settings destinations
+- Public sign-in, registration, email-verification redirect, forgot-password and reset-password screens
+- Profile and preference management UI
+- Supabase data-access layer and SQL foundation migration
+- Light/dark theme switch and responsive layouts
+
+## Current limitations — do not mistake previews for production features
+
+- **Translation:** preset phrasebook demo only; no live AI translation provider is connected.
+- **Voice:** recording/translation flow is simulated; speech recognition and generated speech are not connected.
+- **Calls:** call UI/history foundation only; LiveKit calling, translated live captions and group rooms are not connected.
+- **Media:** attachment controls are not a production upload pipeline; Cloudflare R2 is not connected.
+- **Authentication:** application code and public deployment configuration exist, but signup confirmation, SMTP delivery, login, logout and recovery must pass live end-to-end tests before being marked complete.
+- **Database:** schema and RLS foundations are in the repository. The live project's migration history must be checked before applying any SQL; never re-apply an existing migration or overwrite user data.
+
+## Local development
 
 ```bash
 npm install
-npm run dev        # start the dev server (http://localhost:5173)
+npm run dev
 ```
 
-## Scripts
+Useful checks:
 
-| Script              | Purpose                              |
-| ------------------- | ------------------------------------ |
-| `npm run dev`       | Start the development server         |
-| `npm run build`     | Type-check + production build        |
-| `npm run typecheck` | TypeScript checks only               |
-| `npm run lint`      | ESLint (flat config, strict TS)      |
-| `npm run preview`   | Preview the production build         |
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
 
-## What's included
+Copy `.env.example` to `.env.local` for local Supabase configuration. Only a publishable/anon key belongs in browser code; never put a service-role or secret key in frontend variables or Git.
 
-- **Three-panel chat layout** (desktop): left navigation (Chats, Translation, Voice, Calls, Contacts,
-  Groups, Settings), middle conversation list with search, right conversation panel
-- **Chat experience**: message bubbles with read receipts, demo translations under original text,
-  auto-translate preference per conversation, voice-message UI, attachment/emoji controls,
-  new-chat contact picker
-- **Translation**: language pair selector with swap, copy/clear/listen controls, history — powered by
-  an honest **demo phrasebook** (unmatched text shows no fake output)
-- **Voice**: interactive recording prototype with clearly simulated sessions
-- **Calls / Contacts / Groups / Settings**: simple, focused screens
-- **Light & dark themes** with a working switch
-- **Responsive**: three-panel desktop → compact tablet rail → WhatsApp-style mobile flow
-  (chat list first, conversation as a full screen, bottom tab bar)
+## Remaining roadmap
 
-## Honest limitations
-
-- Translations come from a **preset demo phrasebook** and are labelled "Demo" — no AI provider is
-  connected.
-- Calls, voice capture, attachments and sign-out are **interface previews**: their controls show
-  explanatory notices instead of pretending to work.
-- New chats and groups are created **locally in the browser session** and labelled as demo data.
-- All people, conversations and calls are fictional demo content (`src/lib/demo-data.ts`); a few
-  avatar images are AI-generated for the demo.
-
-## Environment
-
-Copy `.env.example` to `.env.local` to prepare for future batches. No credentials are required to
-run the UI, and no keys are ever committed.
-
-## Roadmap
-
-- **Next** — create the TalkMora Supabase project, apply `supabase/migrations/20261214000000_talkmora_foundation.sql`, configure auth redirects and environment variables, then verify signup/login/reset and profile persistence
-- **Later** — persistent chat UI integration, LiveKit calls & rooms, no-cost Hugging Face translation/speech evaluation, media storage
+1. Verify live Supabase auth end-to-end: signup → confirmation email → login → logout → forgot password → reset → login with new password.
+2. Verify profile creation/editing and RLS-isolated data access with separate test accounts.
+3. Complete persistent chat, contact and group workflows; test message delivery and read state.
+4. Connect a genuinely usable no-cost text-translation provider and add provider/error/rate-limit handling.
+5. Connect speech recognition, translation and text-to-speech for voice mode.
+6. Add LiveKit token service and real 1:1/group calls with translated captions.
+7. Add secure media upload/storage and delivery.
+8. Run accessibility, responsive, security and production smoke tests before public launch.
