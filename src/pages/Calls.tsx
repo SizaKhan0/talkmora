@@ -12,9 +12,9 @@ import { SearchInput } from '../components/ui/SearchInput'
 import { showToast } from '../components/ui/Toast'
 
 const DIRECTION_META = {
-  incoming: { icon: PhoneIncoming, label: 'Incoming', tone: 'text-success' },
+  incoming: { icon: PhoneIncoming, label: 'Incoming', tone: 'text-accent-strong' },
   outgoing: { icon: PhoneOutgoing, label: 'Outgoing', tone: 'text-primary' },
-  missed: { icon: PhoneMissed, label: 'Missed', tone: 'text-danger' },
+  missed: { icon: PhoneMissed, label: 'Missed', tone: 'text-slate' },
 } as const
 
 export function Calls() {

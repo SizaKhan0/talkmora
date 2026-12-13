@@ -95,7 +95,7 @@ export function Voice() {
                 key={index}
                 className={cn(
                   'w-1 rounded-full transition-all duration-300',
-                  recording ? 'animate-wave bg-primary' : 'bg-ink-muted/30',
+                  recording ? 'animate-wave bg-accent' : 'bg-ink-muted/30',
                 )}
                 style={{
                   height: recording ? `${14 + ((index * 11) % 38)}px` : '8px',
@@ -111,15 +111,15 @@ export function Voice() {
               onClick={recording ? stopRecording : startRecording}
               aria-label={recording ? 'Stop recording' : 'Start voice translation'}
               className={cn(
-                'tm-focus relative flex h-20 w-20 items-center justify-center rounded-full text-white transition-all duration-200',
+                'tm-focus relative flex h-20 w-20 items-center justify-center rounded-full transition-all duration-200',
                 recording
-                  ? 'bg-danger hover:bg-danger/90'
-                  : 'bg-primary hover:bg-primary-strong hover:scale-105 active:scale-95',
+                  ? 'bg-accent text-navy hover:bg-accent/90'
+                  : 'bg-primary text-primary-fg hover:bg-primary-strong hover:scale-105 active:scale-95',
               )}
             >
               {recording ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
               {recording ? (
-                <span className="absolute inset-0 animate-ping rounded-full border-2 border-danger/40" aria-hidden />
+                <span className="absolute inset-0 animate-ping rounded-full border-2 border-accent/40" aria-hidden />
               ) : null}
             </button>
             <p className="mt-4 text-sm font-medium text-ink">

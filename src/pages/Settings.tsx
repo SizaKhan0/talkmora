@@ -223,7 +223,7 @@ function IntegrationsSection() {
             <span
               className={cn(
                 'flex h-8 w-8 items-center justify-center rounded-full',
-                integration.configured ? 'bg-success/10 text-success' : 'bg-raised text-ink-muted',
+                integration.configured ? 'bg-accent/12 text-accent-strong' : 'bg-raised text-ink-muted',
               )}
             >
               {integration.configured ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}

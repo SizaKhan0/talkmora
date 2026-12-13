@@ -17,14 +17,14 @@ export function initials(name: string): string {
 }
 
 const AVATAR_GRADIENTS = [
-  'from-indigo-500 to-violet-500',
-  'from-sky-500 to-cyan-400',
-  'from-emerald-500 to-teal-400',
-  'from-rose-500 to-pink-500',
-  'from-amber-500 to-orange-500',
-  'from-violet-500 to-fuchsia-500',
-  'from-blue-500 to-indigo-500',
-  'from-teal-500 to-emerald-400',
+  'from-navy to-slate',
+  'from-bronze-strong to-navy',
+  'from-slate to-navy',
+  'from-navy to-[#2A4059]',
+  'from-bronze-strong to-slate',
+  'from-[#2A4059] to-slate',
+  'from-navy to-bronze-strong',
+  'from-slate to-bronze-strong',
 ] as const
 
 /** Deterministic gradient class for an avatar based on a name. */

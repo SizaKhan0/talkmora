@@ -7,8 +7,8 @@ import { showToast } from '../ui/Toast'
 import { UserChipMenu } from './UserControls'
 
 /**
- * Left navigation rail — logo, the seven primary destinations,
- * an upgrade card and the user chip (reference layout).
+ * Left navigation rail — Deep Navy brand surface with champagne accents,
+ * the seven primary destinations, an upgrade card and the user chip.
  */
 export function Sidebar() {
   const navigate = useNavigate()
@@ -16,13 +16,13 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface',
+        'fixed inset-y-0 left-0 z-40 hidden flex-col bg-navy',
         'w-[220px] md:flex md:w-[76px] lg:w-[220px]',
       )}
     >
       {/* Logo */}
-      <div className="px-4 pb-3 pt-5 md:px-2 lg:px-4">
-        <BrandLogo className="md:justify-center lg:justify-start" compact={false} />
+      <div className="px-4 pb-3 pt-5 text-cream md:px-2 lg:px-4">
+        <BrandLogo className="md:justify-center lg:justify-start" />
       </div>
 
       {/* Navigation */}
@@ -38,13 +38,22 @@ export function Sidebar() {
                 'tm-focus group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150',
                 'md:justify-center md:px-0 lg:justify-start lg:px-3',
                 isActive
-                  ? 'bg-primary-soft text-primary'
-                  : 'text-ink-secondary hover:bg-ink/[0.05] hover:text-ink',
+                  ? 'bg-cream/12 text-cream'
+                  : 'text-cream/65 hover:bg-cream/[0.08] hover:text-cream',
               )
             }
           >
-            <item.icon className="h-[22px] w-[22px] shrink-0 transition-transform duration-150 group-hover:scale-105" />
-            <span className="md:hidden lg:inline">{item.label}</span>
+            {({ isActive }) => (
+              <>
+                <item.icon
+                  className={cn(
+                    'h-[22px] w-[22px] shrink-0 transition-transform duration-150 group-hover:scale-105',
+                    isActive ? 'text-bronze-light' : '',
+                  )}
+                />
+                <span className="md:hidden lg:inline">{item.label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -59,9 +68,9 @@ export function Sidebar() {
               'No payment or billing is enabled in this build. Future plans will appear here when accounts are ready.',
             )
           }
-          className="tm-focus flex w-full flex-col items-center gap-1 rounded-xl bg-primary-soft px-3 py-3 text-primary transition-colors hover:bg-primary/20"
+          className="tm-focus flex w-full flex-col items-center gap-1 rounded-xl bg-cream/[0.09] px-3 py-3 text-cream transition-colors hover:bg-cream/[0.16]"
         >
-          <Crown className="h-5 w-5" />
+          <Crown className="h-5 w-5 text-bronze-light" />
           <span className="text-[11px] font-semibold leading-tight">
             Upgrade to
             <br />
@@ -71,7 +80,7 @@ export function Sidebar() {
       </div>
 
       {/* User chip */}
-      <div className="border-t border-line p-2 md:px-1.5 lg:p-2">
+      <div className="border-t border-cream/15 p-2 md:px-1.5 lg:p-2">
         <UserChipMenu onNavigate={navigate} />
       </div>
     </aside>

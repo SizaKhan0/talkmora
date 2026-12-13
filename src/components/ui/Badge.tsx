@@ -11,10 +11,10 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-ink/[0.06] text-ink-secondary',
   primary: 'bg-primary-soft text-primary',
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/10 text-warning',
-  danger: 'bg-danger/10 text-danger',
-  demo: 'bg-warning/10 text-warning ring-1 ring-warning/25',
+  success: 'bg-accent/12 text-accent-strong',
+  warning: 'bg-primary-soft text-primary',
+  danger: 'border border-accent-strong/35 text-accent-strong',
+  demo: 'bg-accent/12 text-accent-strong ring-1 ring-accent/25',
 }
 
 export function Badge({ tone = 'neutral', dot, className, children, ...rest }: BadgeProps) {

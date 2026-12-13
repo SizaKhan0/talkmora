@@ -45,7 +45,7 @@ export function ChatList({
           label="New chat"
           icon={<SquarePen className="h-[19px] w-[19px]" />}
           onClick={onNewChat}
-          className="text-primary hover:bg-primary-soft"
+          className="text-accent hover:bg-accent/10"
         />
       </div>
 
@@ -93,7 +93,7 @@ export function ChatList({
                       <p className="truncate text-[13px] text-ink-secondary">{conversation.preview}</p>
                       <span className="flex shrink-0 items-center gap-1.5">
                         {showReadReceipt ? (
-                          <CheckCheck className="h-4 w-4 text-primary" aria-label="Read" />
+                          <CheckCheck className="h-4 w-4 text-accent" aria-label="Read" />
                         ) : null}
                         {conversation.unread > 0 ? (
                           <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-fg">

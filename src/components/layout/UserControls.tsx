@@ -149,12 +149,12 @@ export function UserChipMenu({ onNavigate }: { onNavigate: (to: string) => void 
       >
         <Avatar name={currentUser.name} size="sm" status="online" />
         <div className="min-w-0 flex-1 lg:block hidden">
-          <p className="truncate text-[13px] font-semibold text-ink">{currentUser.name}</p>
-          <p className="flex items-center gap-1 text-[11px] text-success">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden /> Online
+          <p className="truncate text-[13px] font-semibold text-cream">{currentUser.name}</p>
+          <p className="flex items-center gap-1 text-[11px] text-cream/80">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Online
           </p>
         </div>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-cream/60" />
       </button>
 
       {open ? (

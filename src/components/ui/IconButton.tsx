@@ -14,9 +14,9 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<IconButtonVariant, string> = {
   ghost: 'text-ink-secondary hover:bg-ink/[0.06] hover:text-ink',
-  outline: 'border border-line text-ink-secondary hover:border-primary/60 hover:text-primary',
-  primary: 'bg-primary text-primary-fg hover:bg-primary-strong',
-  danger: 'text-danger hover:bg-danger/10',
+  outline: 'border border-line text-ink-secondary hover:border-accent/60 hover:text-accent-strong',
+  primary: 'bg-accent text-navy hover:bg-accent/90',
+  danger: 'text-accent-strong hover:bg-accent/10',
 }
 
 const SIZE_CLASSES = {

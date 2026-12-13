@@ -4,45 +4,59 @@
 
 @layer base {
   :root {
-    /* Light theme — clean white with elegant blue accents */
-    --tm-bg: 255 255 255;
-    --tm-surface: 255 255 255;
-    --tm-raised: 247 249 250;
-    --tm-line: 233 236 239;
-    --tm-ink: 17 27 33;
-    --tm-ink-secondary: 102 119 129;
-    --tm-ink-muted: 139 148 157;
-    --tm-primary: 34 158 217;
-    --tm-primary-strong: 24 140 196;
-    --tm-primary-fg: 255 255 255;
-    --tm-primary-soft: 234 243 251;
-    --tm-sent: 228 242 253;
-    --tm-wallpaper: 249 245 240;
-    --tm-success: 37 200 110;
-    --tm-warning: 224 168 8;
-    --tm-danger: 220 62 62;
+    /* ── TalkMora signature palette (exact) ────────────────────────── */
+    --tm-navy: 21 40 64; /* Deep Navy        #152840 */
+    --tm-cream: 240 213 175; /* Champagne Cream  #F0D5AF */
+    --tm-bronze: 182 122 66; /* Caramel Bronze   #B67A42 */
+    --tm-slate: 100 119 137; /* Slate Blue       #647789 */
+
+    /* Derived text-safe shades (same hues, for accessibility) */
+    --tm-bronze-strong: 143 92 44; /* bronze mixed toward navy — small text on light */
+    --tm-bronze-light: 216 168 118; /* bronze mixed toward cream — small text on dark */
+
+    /* ── Light theme semantics ─────────────────────────────────────── */
+    --tm-bg: 240 213 175; /* champagne cream canvas */
+    --tm-surface: 255 252 247; /* warm porcelain panels (readability) */
+    --tm-raised: 247 238 224; /* soft cream neutral (fields, hovers) */
+    --tm-line: 100 119 137; /* slate borders (used at low alpha) */
+    --tm-ink: 21 40 64; /* deep navy text */
+    --tm-ink-secondary: 63 83 103; /* navy-slate mix */
+    --tm-ink-muted: 100 119 137; /* slate blue */
+    --tm-primary: 21 40 64; /* navy actions */
+    --tm-primary-strong: 12 27 46;
+    --tm-primary-fg: 240 213 175; /* cream on navy */
+    --tm-primary-soft: 243 231 213; /* champagne soft fill */
+    --tm-accent: 182 122 66; /* caramel bronze highlights */
+    --tm-accent-strong: 143 92 44;
+    --tm-success: 182 122 66;
+    --tm-warning: 143 92 44;
+    --tm-danger: 143 92 44;
+    --tm-sent: 240 213 175; /* sent bubbles — champagne cream */
+    --tm-wallpaper: 248 236 218; /* cream-washed chat canvas */
 
     color-scheme: light;
   }
 
   .dark {
-    /* Dark theme — calm, low-contrast surfaces */
-    --tm-bg: 11 20 26;
-    --tm-surface: 32 44 51;
-    --tm-raised: 42 57 66;
-    --tm-line: 47 62 71;
-    --tm-ink: 233 237 239;
-    --tm-ink-secondary: 168 178 186;
-    --tm-ink-muted: 110 125 134;
-    --tm-primary: 86 174 224;
-    --tm-primary-strong: 62 155 204;
-    --tm-primary-fg: 11 20 26;
-    --tm-primary-soft: 30 61 82;
-    --tm-sent: 29 58 82;
-    --tm-wallpaper: 11 20 26;
-    --tm-success: 46 204 128;
-    --tm-warning: 230 180 60;
-    --tm-danger: 224 96 96;
+    /* ── Dark theme semantics (same four signature colors) ────────── */
+    --tm-bg: 21 40 64; /* deep navy canvas */
+    --tm-surface: 30 49 72; /* navy-slate panels */
+    --tm-raised: 42 64 89;
+    --tm-line: 100 119 137;
+    --tm-ink: 240 213 175; /* champagne cream text */
+    --tm-ink-secondary: 205 186 160; /* cream-slate mix */
+    --tm-ink-muted: 162 174 184; /* slate-blue tint */
+    --tm-primary: 240 213 175; /* cream actions */
+    --tm-primary-strong: 216 168 118;
+    --tm-primary-fg: 21 40 64; /* navy on cream */
+    --tm-primary-soft: 58 71 86; /* subtle cream wash */
+    --tm-accent: 182 122 66; /* caramel bronze */
+    --tm-accent-strong: 216 168 118;
+    --tm-success: 182 122 66;
+    --tm-warning: 216 168 118;
+    --tm-danger: 216 168 118;
+    --tm-sent: 52 65 80; /* sent bubbles — cream-washed navy */
+    --tm-wallpaper: 21 40 64;
 
     color-scheme: dark;
   }
@@ -56,12 +70,12 @@
   }
 
   ::selection {
-    @apply bg-primary/25 text-ink;
+    @apply bg-accent/25 text-ink;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(var(--tm-ink-muted) / 0.35) transparent;
+    scrollbar-color: rgb(var(--tm-slate) / 0.4) transparent;
   }
   *::-webkit-scrollbar {
     width: 6px;
@@ -69,7 +83,7 @@
   }
   *::-webkit-scrollbar-thumb {
     border-radius: 9999px;
-    background: rgb(var(--tm-ink-muted) / 0.35);
+    background: rgb(var(--tm-slate) / 0.4);
   }
   *::-webkit-scrollbar-track {
     background: transparent;
@@ -77,25 +91,29 @@
 }
 
 @layer components {
-  /* Chat wallpaper — subtle warm canvas with faint doodles */
+  /* Chat wallpaper — warm canvas with faint doodles */
   .tm-wallpaper {
     background-color: rgb(var(--tm-wallpaper));
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%236B7A86' stroke-opacity='0.09' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 18h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-6 6v-6h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4Z'/%3E%3Cpath d='M82 12l3.2 6.6 7.3 1-5.2 5.2 1.2 7.3-6.5-3.4-6.5 3.4 1.2-7.3-5.2-5.2 7.3-1Z'/%3E%3Cpath d='M64 40c0-3 2.4-5 5-5 1.9 0 3.4.8 4 2 0.6-1.2 2.1-2 4-2 2.6 0 5 2 5 5 0 5-9 9-9 9s-9-4-9-9Z'/%3E%3Crect x='102' y='34' width='24' height='17' rx='3'/%3E%3Ccircle cx='114' cy='42.5' r='4'/%3E%3Cpath d='M30 74h18a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-8l-5 5v-5h-5a3 3 0 0 1-3-3V77a3 3 0 0 1 3-3Z'/%3E%3Cpath d='M92 72l2.6 5.4 6 0.8-4.4 4.2 1 6-5.2-2.8-5.2 2.8 1-6-4.4-4.2 6-0.8Z'/%3E%3Ccircle cx='60' cy='96' r='8'/%3E%3Cpath d='M56 96h8M60 92v8'/%3E%3Cpath d='M108 98l6-6 6 6-6 6Z'/%3E%3Cpath d='M22 116c2-2 6-2 8 0s6 2 8 0'/%3E%3Cpath d='M122 64c0-2.2 1.8-4 4-4'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23152840' stroke-opacity='0.07' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 18h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-6 6v-6h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4Z'/%3E%3Cpath d='M82 12l3.2 6.6 7.3 1-5.2 5.2 1.2 7.3-6.5-3.4-6.5 3.4 1.2-7.3-5.2-5.2 7.3-1Z'/%3E%3Cpath d='M64 40c0-3 2.4-5 5-5 1.9 0 3.4.8 4 2 0.6-1.2 2.1-2 4-2 2.6 0 5 2 5 5 0 5-9 9-9 9s-9-4-9-9Z'/%3E%3Crect x='102' y='34' width='24' height='17' rx='3'/%3E%3Ccircle cx='114' cy='42.5' r='4'/%3E%3Cpath d='M30 74h18a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-8l-5 5v-5h-5a3 3 0 0 1-3-3V77a3 3 0 0 1 3-3Z'/%3E%3Cpath d='M92 72l2.6 5.4 6 0.8-4.4 4.2 1 6-5.2-2.8-5.2 2.8 1-6-4.4-4.2 6-0.8Z'/%3E%3Ccircle cx='60' cy='96' r='8'/%3E%3Cpath d='M56 96h8M60 92v8'/%3E%3Cpath d='M108 98l6-6 6 6-6 6Z'/%3E%3Cpath d='M22 116c2-2 6-2 8 0s6 2 8 0'/%3E%3C/g%3E%3C/svg%3E");
     background-size: 140px 140px;
   }
 
+  .dark .tm-wallpaper {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23F0D5AF' stroke-opacity='0.06' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 18h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-6 6v-6h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4Z'/%3E%3Cpath d='M82 12l3.2 6.6 7.3 1-5.2 5.2 1.2 7.3-6.5-3.4-6.5 3.4 1.2-7.3-5.2-5.2 7.3-1Z'/%3E%3Cpath d='M64 40c0-3 2.4-5 5-5 1.9 0 3.4.8 4 2 0.6-1.2 2.1-2 4-2 2.6 0 5 2 5 5 0 5-9 9-9 9s-9-4-9-9Z'/%3E%3Crect x='102' y='34' width='24' height='17' rx='3'/%3E%3Ccircle cx='114' cy='42.5' r='4'/%3E%3Cpath d='M30 74h18a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-8l-5 5v-5h-5a3 3 0 0 1-3-3V77a3 3 0 0 1 3-3Z'/%3E%3Cpath d='M92 72l2.6 5.4 6 0.8-4.4 4.2 1 6-5.2-2.8-5.2 2.8 1-6-4.4-4.2 6-0.8Z'/%3E%3Ccircle cx='60' cy='96' r='8'/%3E%3Cpath d='M56 96h8M60 92v8'/%3E%3Cpath d='M108 98l6-6 6 6-6 6Z'/%3E%3Cpath d='M22 116c2-2 6-2 8 0s6 2 8 0'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
   .tm-focus {
-    @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-primary/50;
+    @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-accent/50;
   }
 
   .tm-input {
-    @apply w-full rounded-xl border border-transparent bg-raised px-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 tm-focus focus:border-primary/50 focus:bg-surface;
+    @apply w-full rounded-xl border border-transparent bg-raised px-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 tm-focus focus:border-accent/50 focus:bg-surface;
   }
 }
 
 @layer utilities {
   .tm-noise {
-    background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(240 213 175 / 0.1) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 

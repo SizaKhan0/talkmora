@@ -45,7 +45,7 @@ export function MessageBubble({ message, isMine, senderName, isGroup, autoTransl
             <span>{message.time}</span>
             {isMine && message.status ? (
               message.status === 'read' ? (
-                <CheckCheck className="h-3.5 w-3.5 text-primary" aria-label="Read" />
+                <CheckCheck className="h-3.5 w-3.5 text-accent" aria-label="Read" />
               ) : message.status === 'delivered' ? (
                 <CheckCheck className="h-3.5 w-3.5" aria-label="Delivered" />
               ) : (
@@ -108,7 +108,7 @@ function VoiceContent({ message, isMine }: { message: DemoMessage; isMine: boole
         {Array.from({ length: 18 }).map((_, index) => (
           <span
             key={index}
-            className={cn('w-[3px] rounded-full bg-primary/50', playing && 'animate-wave')}
+            className={cn('w-[3px] rounded-full bg-accent/60', playing && 'animate-wave')}
             style={{ height: `${8 + ((index * 7) % 14)}px`, animationDelay: `${index * 60}ms` }}
           />
         ))}

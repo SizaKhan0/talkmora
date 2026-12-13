@@ -10,10 +10,23 @@ messaging experience with built-in translation, voice translation and (planned) 
 > realistic demo data. Nothing in this build pretends to be a working backend: demo outputs are
 > clearly labelled, and every unimplemented control explains what is missing.
 
+## Brand palette — TalkMora signature colors
+
+| Role | Color | Hex |
+| ---- | ----- | --- |
+| Primary identity, sidebar & navigation | Deep Navy | `#152840` |
+| Light backgrounds & soft surfaces | Champagne Cream | `#F0D5AF` |
+| Highlights, premium details & accents | Caramel Bronze | `#B67A42` |
+| Secondary UI, muted icons & borders | Slate Blue | `#647789` |
+
+Light and dark themes are both built from these four signature colors (with text-safe
+tints for accessibility). No unrelated accent colors are used.
+
 ## Stack
 
 - **Vite + React 18 + TypeScript** — fast, typed frontend foundation
-- **Tailwind CSS** — design tokens for a clean light theme and a calm dark theme
+- **Tailwind CSS** — design tokens for the Deep Navy / Champagne Cream / Caramel Bronze /
+  Slate Blue luxury palette, in light and dark themes
 - **React Router** — 7 destinations with a three-panel desktop chat layout
 - **Integration points prepared** (not connected): Supabase, LiveKit, Hugging Face, Cloudflare
   (`src/integrations/`, configured via `.env.local` — see `.env.example`)

@@ -32,10 +32,10 @@ const ICON_SIZE: Record<NonNullable<AvatarProps['size']>, string> = {
 }
 
 const STATUS_CLASSES: Record<AvatarStatus, string> = {
-  online: 'bg-success',
-  away: 'bg-warning',
-  busy: 'bg-danger',
-  offline: 'bg-ink-muted',
+  online: 'bg-accent',
+  away: 'bg-slate',
+  busy: 'bg-primary',
+  offline: 'bg-ink-muted/50',
 }
 
 /** Message-style avatar: photo → group tile → initials. */
@@ -54,7 +54,7 @@ export function Avatar({ name, photo, group, size = 'md', status, className, ...
         ) : (
           <div
             className={cn(
-              'flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br font-semibold text-white',
+              'flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br font-semibold text-cream',
               avatarGradient(name),
             )}
             aria-hidden

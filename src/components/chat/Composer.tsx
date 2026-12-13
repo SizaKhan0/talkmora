@@ -45,8 +45,8 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
   return (
     <div className="border-t border-line bg-surface px-3 py-2.5">
       {recording ? (
-        <div className="mb-2 flex items-center gap-2.5 rounded-full border border-danger/30 bg-danger/[0.06] px-4 py-2 animate-fade-in">
-          <span className="flex h-2 w-2 animate-pulse-soft rounded-full bg-danger" aria-hidden />
+        <div className="mb-2 flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/[0.06] px-4 py-2 animate-fade-in">
+          <span className="flex h-2 w-2 animate-pulse-soft rounded-full bg-accent" aria-hidden />
           <p className="flex-1 text-xs text-ink-secondary">
             Recording demo voice message… <span className="text-ink-muted">(no audio is captured)</span>
           </p>
@@ -104,7 +104,7 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
             label={recording ? 'Stop recording' : 'Record voice message'}
             icon={<Mic className="h-5 w-5" />}
             size="lg"
-            variant={recording ? 'danger' : 'outline'}
+            variant={recording ? 'primary' : 'outline'}
             onClick={toggleRecording}
           />
         )}

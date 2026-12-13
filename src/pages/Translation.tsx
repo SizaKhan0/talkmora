@@ -116,7 +116,7 @@ export function Translation() {
                 <div className="flex items-center gap-1">
                   <IconButton
                     label={copied ? 'Copied' : 'Copy translation'}
-                    icon={copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
+                    icon={copied ? <Check className="h-4 w-4 text-accent-strong" /> : <Copy className="h-4 w-4" />}
                     size="sm"
                     onClick={copyResult}
                     disabled={!result.text}
