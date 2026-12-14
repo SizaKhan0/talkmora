@@ -90,10 +90,10 @@ function AdminSection() {
     <Section title="Administration">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-ink">Verification feature controls</p>
-          <p className="mt-1 text-xs text-ink-secondary">Enable or disable identity verification for the whole website.</p>
+          <p className="text-sm font-semibold text-ink">TalkMora staff & settings</p>
+          <p className="mt-1 text-xs text-ink-secondary">Manage staff roles, access and verification settings.</p>
         </div>
-        <Link to="/admin/verification" className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-fg">Admin controls</Link>
+        <Link to="/admin" className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-fg">Open admin panel</Link>
       </div>
     </Section>
   )
