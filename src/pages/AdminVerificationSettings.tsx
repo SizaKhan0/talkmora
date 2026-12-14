@@ -20,8 +20,9 @@ export function AdminVerificationSettings() {
       if (!supabase || !user) { setLoading(false); return }
       const { data: { session } } = await supabase.auth.getSession()
       const role = session?.user.app_metadata?.role
+      const { data: assignedRole } = await supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle()
       if (!active) return
-      if (role !== 'admin' && role !== 'super_admin') { setAllowed(false); setLoading(false); return }
+      if (role !== 'admin' && role !== 'super_admin' && assignedRole?.role !== 'admin') { setAllowed(false); setLoading(false); return }
       setAllowed(true)
       const { data, error } = await supabase.from('app_feature_settings').select('enabled').eq('key','identity_verification').single()
       if (active) {
