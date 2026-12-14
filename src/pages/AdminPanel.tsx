@@ -70,7 +70,7 @@ export function AdminPanel() {
     if (!supabase || !editing || saving) return
     setSaving(true)
     const { data, error } = await supabase.functions.invoke('manage-staff', {
-      body: { action: 'update', userId: editing.user_id, email: editEmail, password: editPassword || undefined },
+      body: { action: 'update', userId: editing.user_id, email: editEmail.trim().toLowerCase() !== editing.email.toLowerCase() ? editEmail : undefined, password: editPassword || undefined },
     })
     setSaving(false)
     if (error || data?.error) {
