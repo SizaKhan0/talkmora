@@ -1,113 +1,132 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Loader2, Shield, ShieldCheck, Users, UserCog, Trash2 } from 'lucide-react'
+import { Loader2, Shield, ShieldCheck, Users, UserCog, UserPlus, Mail, KeyRound, Save } from 'lucide-react'
 import { PageFrame } from '../components/PageFrame'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { showToast } from '../components/ui/Toast'
 
 type StaffRole = 'admin' | 'moderator' | 'editor'
-type StaffMember = { user_id: string; role: StaffRole; display_name: string; username: string | null }
-
+type StaffMember = { user_id: string; role: StaffRole; display_name: string; username: string | null; email: string }
+const roles: StaffRole[] = ['admin', 'moderator', 'editor']
 const roleInfo: Record<StaffRole, { label: string; description: string }> = {
-  admin: { label: 'Admin', description: 'Full access to all administration tools and staff roles.' },
-  moderator: { label: 'Moderator', description: 'Review identity checks and moderate reports/content.' },
-  editor: { label: 'Editor', description: 'Edit approved content and announcements only.' },
+  admin: { label: 'Admin', description: 'Full access to staff and administration tools.' },
+  moderator: { label: 'Moderator', description: 'Review identity checks and moderate reports.' },
+  editor: { label: 'Editor', description: 'Edit approved content and announcements.' },
 }
 
 export function AdminPanel() {
   const { user } = useAuth()
-  const [allowed, setAllowed] = useState(false)
+  const isSuperAdmin = user?.app_metadata?.role === 'super_admin'
+  const [allowed, setAllowed] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
   const [members, setMembers] = useState<StaffMember[]>([])
-  const [profiles, setProfiles] = useState<Array<{ id: string; display_name: string; username: string | null }>>([])
-  const [selectedUser, setSelectedUser] = useState('')
-  const [selectedRole, setSelectedRole] = useState<StaffRole>('moderator')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [role, setRole] = useState<StaffRole>('moderator')
   const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState<StaffMember | null>(null)
+  const [editEmail, setEditEmail] = useState('')
+  const [editPassword, setEditPassword] = useState('')
 
-  async function load() {
-    if (!supabase || !user) { setLoading(false); return }
-    const { data: ownRole } = await supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle()
-    const isAdmin = user.app_metadata?.role === 'admin' || user.app_metadata?.role === 'super_admin' || ownRole?.role === 'admin'
-    setAllowed(Boolean(isAdmin))
-    if (!isAdmin) { setLoading(false); return }
-    const [{ data: roles, error: rolesError }, { data: people, error: peopleError }] = await Promise.all([
-      supabase.from('user_roles').select('user_id, role').order('created_at', { ascending: false }),
-      supabase.from('profiles').select('id, display_name, username').order('created_at', { ascending: false }).limit(500),
-    ])
-    if (rolesError || peopleError) showToast('Could not load staff', rolesError?.message || peopleError?.message)
-    const personRows = people ?? []
-    setProfiles(personRows)
-    const byId = new Map(personRows.map(p => [p.id, p]))
-    setMembers((roles ?? []).map(row => ({
-      user_id: row.user_id ?? '',
-      role: row.role as StaffRole,
-      display_name: byId.get(row.user_id ?? '')?.display_name || 'TalkMora member',
-      username: byId.get(row.user_id ?? '')?.username ?? null,
-    })))
+  const load = useCallback(async () => {
+    if (!supabase || !user) { setAllowed(false); setLoading(false); return }
+    const { data, error } = await supabase.functions.invoke('manage-staff', { body: { action: 'list' } })
+    if (error || data?.error) {
+      setAllowed(false)
+      setMembers([])
+      if (data?.error && data.error !== 'Admin access required.') showToast('Could not load staff', data.error)
+    } else {
+      setAllowed(true)
+      setMembers(Array.isArray(data?.members) ? data.members : [])
+    }
     setLoading(false)
-  }
+  }, [user])
 
-  useEffect(() => { void load() }, [user])
+  useEffect(() => { void load() }, [load])
 
-  async function assignRole() {
-    if (!supabase || !user || !selectedUser || saving) return
+  async function createStaff() {
+    if (!supabase || saving) return
     setSaving(true)
-    const { error } = await supabase.from('user_roles').upsert(
-      { user_id: selectedUser, role: selectedRole, assigned_by: user.id, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    )
+    const { data, error } = await supabase.functions.invoke('manage-staff', {
+      body: { action: 'create', displayName: name, email, password, role },
+    })
     setSaving(false)
-    if (error) showToast('Role was not changed', error.message)
-    else { showToast('Staff role updated', `Assigned ${roleInfo[selectedRole].label} access.`); setSelectedUser(''); await load() }
+    if (error || data?.error) {
+      showToast('Account was not created', data?.error || error?.message || 'Please try again.')
+      return
+    }
+    showToast('Staff account created', 'The account must verify its email before signing in.')
+    setName(''); setEmail(''); setPassword(''); setRole('moderator')
+    await load()
   }
 
-  async function removeRole(userId: string) {
-    if (!supabase || userId === user?.id) return
-    const { error } = await supabase.from('user_roles').delete().eq('user_id', userId)
-    if (error) showToast('Could not remove role', error.message)
-    else { showToast('Staff access removed', 'The account no longer has a staff role.'); await load() }
+  function beginEdit(member: StaffMember) {
+    setEditing(member); setEditEmail(member.email); setEditPassword('')
   }
 
-  if (loading) return <PageFrame title="Admin panel"><div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin"/>Loading staff access…</div></PageFrame>
+  async function saveEdit() {
+    if (!supabase || !editing || saving) return
+    setSaving(true)
+    const { data, error } = await supabase.functions.invoke('manage-staff', {
+      body: { action: 'update', userId: editing.user_id, email: editEmail, password: editPassword || undefined },
+    })
+    setSaving(false)
+    if (error || data?.error) {
+      showToast('Account was not updated', data?.error || error?.message || 'Please try again.')
+      return
+    }
+    showToast('Account updated', data?.emailVerificationRequired ? 'The new email must be verified before sign-in.' : 'The new password is active.')
+    setEditing(null); setEditPassword('')
+    await load()
+  }
+
+  if (loading) return <PageFrame title="Staff dashboard"><div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" />Loading staff access…</div></PageFrame>
   if (!allowed) return <Navigate to="/" replace />
 
-  const assignedIds = new Set(members.map(m => m.user_id))
-  const available = profiles.filter(p => !assignedIds.has(p.id))
-  return <PageFrame title="Admin panel" description="One simple place to manage TalkMora staff and access.">
+  return <PageFrame title="Staff dashboard" description="Manage TalkMora team accounts and access in one place.">
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
-        {(['admin','moderator','editor'] as StaffRole[]).map(role => (
-          <section key={role} className="rounded-2xl border border-line p-4">
-            <div className="mb-2 flex items-center gap-2 text-ink">{role === 'admin' ? <ShieldCheck className="h-5 w-5"/> : role === 'moderator' ? <Shield className="h-5 w-5"/> : <UserCog className="h-5 w-5"/>}<h2 className="text-sm font-semibold">{roleInfo[role].label}</h2></div>
-            <p className="text-xs leading-relaxed text-ink-secondary">{roleInfo[role].description}</p>
+        {roles.map(item => {
+          const Icon = item === 'admin' ? ShieldCheck : item === 'moderator' ? Shield : UserCog
+          return <section key={item} className="rounded-2xl border border-line bg-surface p-4">
+            <div className="mb-2 flex items-center gap-2 text-ink"><Icon className="h-5 w-5" /><h2 className="text-sm font-semibold">{roleInfo[item].label}</h2></div>
+            <p className="text-xs leading-relaxed text-ink-secondary">{roleInfo[item].description}</p>
+            <p className="mt-3 text-2xl font-semibold text-ink">{members.filter(m => m.role === item).length}</p>
           </section>
-        ))}
+        })}
       </div>
 
-      <section className="rounded-2xl border border-line p-4 sm:p-5">
-        <div className="mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-ink"/><h2 className="text-sm font-semibold text-ink">Add staff member</h2></div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
-          <select value={selectedUser} onChange={e => setSelectedUser(e.target.value)} className="h-11 min-w-0 rounded-xl border border-line bg-surface px-3 text-sm text-ink">
-            <option value="">Choose a TalkMora user…</option>
-            {available.map(p => <option key={p.id} value={p.id}>{p.display_name || p.username || p.id}{p.username ? ` · @${p.username}` : ''}</option>)}
-          </select>
-          <select value={selectedRole} onChange={e => setSelectedRole(e.target.value as StaffRole)} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink">
-            <option value="moderator">Moderator</option><option value="editor">Editor</option><option value="admin">Admin</option>
-          </select>
-          <button onClick={() => void assignRole()} disabled={!selectedUser || saving} className="h-11 rounded-full bg-primary px-5 text-sm font-medium text-primary-fg disabled:opacity-50">{saving ? 'Saving…' : 'Assign role'}</button>
+      <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <div className="mb-4 flex items-center gap-2"><UserPlus className="h-5 w-5 text-ink" /><h2 className="text-sm font-semibold text-ink">Create staff account</h2></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-medium text-ink-secondary">Full name<input value={name} onChange={e => setName(e.target.value)} placeholder="Staff member name" className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink" /></label>
+          <label className="text-xs font-medium text-ink-secondary">Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink" /></label>
+          <label className="text-xs font-medium text-ink-secondary">Temporary password<input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={12} placeholder="At least 12 characters" className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink" /></label>
+          <label className="text-xs font-medium text-ink-secondary">Access role<select value={role} onChange={e => setRole(e.target.value as StaffRole)} className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink"><option value="moderator">Moderator</option><option value="editor">Editor</option>{isSuperAdmin && <option value="admin">Admin</option>}</select></label>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Only Admins can assign or remove staff roles. Your own role cannot be removed here.</p>
+        <p className="mt-3 text-xs text-ink-muted">New accounts remain email-unverified until the owner confirms their email. Passwords are never shown again after creation.</p>
+        <button onClick={() => void createStaff()} disabled={saving || !name.trim() || !email.trim() || password.length < 12} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-fg disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}Create account</button>
       </section>
 
+      {editing && <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold text-ink">Update {editing.display_name}</h2><button onClick={() => setEditing(null)} className="text-xs text-ink-muted">Cancel</button></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-medium text-ink-secondary"><Mail className="mr-1 inline h-3.5 w-3.5" />Email address<input type="email" value={editEmail} onChange={e => setEditEmail(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink" /></label>
+          <label className="text-xs font-medium text-ink-secondary"><KeyRound className="mr-1 inline h-3.5 w-3.5" />New password (optional)<input type="password" value={editPassword} onChange={e => setEditPassword(e.target.value)} placeholder="Leave blank to keep current" className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink" /></label>
+        </div>
+        <button onClick={() => void saveEdit()} disabled={saving || !editEmail.trim() || (editPassword.length > 0 && editPassword.length < 12)} className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-fg disabled:opacity-50"><Save className="h-4 w-4" />Save changes</button>
+      </section>}
+
       <section className="overflow-hidden rounded-2xl border border-line">
-        <div className="border-b border-line px-4 py-3"><h2 className="text-sm font-semibold text-ink">Staff members <span className="ml-1 text-ink-muted">({members.length})</span></h2></div>
-        {members.length === 0 ? <p className="p-5 text-sm text-ink-muted">No staff roles assigned yet.</p> : <div className="divide-y divide-line">
-          {members.map(member => <div key={member.user_id} className="flex items-center gap-3 px-4 py-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-xs font-semibold text-ink">{member.display_name.slice(0,1).toUpperCase()}</div>
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink">{member.display_name}</p><p className="truncate text-xs text-ink-muted">{member.username ? `@${member.username} · ` : ''}{member.user_id}</p></div>
+        <div className="flex items-center justify-between border-b border-line px-4 py-3"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-ink" /><h2 className="text-sm font-semibold text-ink">Team accounts ({members.length})</h2></div></div>
+        {members.length === 0 ? <p className="p-5 text-sm text-ink-muted">No staff accounts have been added yet.</p> : <div className="divide-y divide-line">
+          {members.map(member => <div key={member.user_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-xs font-semibold text-ink">{member.display_name.slice(0, 1).toUpperCase()}</div>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink">{member.display_name}</p><p className="truncate text-xs text-ink-muted">{member.email || member.username || member.user_id}</p></div>
             <span className="rounded-full bg-raised px-3 py-1 text-xs font-medium capitalize text-ink">{member.role}</span>
-            <button onClick={() => void removeRole(member.user_id)} disabled={member.user_id === user?.id} title="Remove staff role" className="rounded-lg p-2 text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-30"><Trash2 className="h-4 w-4"/></button>
+            <button onClick={() => beginEdit(member)} className="rounded-full border border-line px-3 py-2 text-xs font-medium text-ink hover:bg-raised">Edit account</button>
           </div>)}
         </div>}
       </section>
