@@ -17,7 +17,7 @@ interface AuthMethodsProps {
 export function AuthMethods({ mode }: AuthMethodsProps) {
   const { sendEmailOtp, sendPhoneOtp, verifyEmailOtp, verifyPhoneOtp, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
-  const [method, setMethod] = useState<Method>('phone')
+  const [method, setMethod] = useState<Method>('email')
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('+880')
@@ -129,30 +129,12 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
                 <div className="relative flex justify-center"><span className="bg-bg px-3 text-[11px] uppercase tracking-[0.16em] text-ink-muted">or continue with</span></div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-raised p-1">
-                <button type="button" onClick={() => { setMethod('phone'); setError(null) }} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition ${method === 'phone' ? 'bg-bg text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
-                  <Phone className="h-4 w-4" /> Number
-                </button>
-                <button type="button" onClick={() => { setMethod('email'); setError(null) }} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition ${method === 'email' ? 'bg-bg text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
-                  <Mail className="h-4 w-4" /> Email
-                </button>
+              <div className="rounded-xl border border-line bg-raised px-3.5 py-3 text-xs text-ink-secondary">
+                Phone number OTP is temporarily unavailable. You can continue securely with email or Google.
               </div>
 
               <form onSubmit={requestOtp} className="space-y-4">
-                {method === 'phone' ? (
-                  <Input
-                    label="Phone number"
-                    type="tel"
-                    required
-                    autoComplete="tel"
-                    placeholder="+8801XXXXXXXXX"
-                    hint="Include your country code. We will text you a one-time code."
-                    icon={<Phone className="h-4 w-4" />}
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                  />
-                ) : (
-                  <Input
+                <Input
                     label="Email address"
                     type="email"
                     required
@@ -162,8 +144,7 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
                     icon={<Mail className="h-4 w-4" />}
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                  />
-                )}
+                />
                 <Button type="submit" fullWidth size="lg" disabled={loading}>
                   {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending code…</> : 'Continue'}
                 </Button>
