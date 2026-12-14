@@ -40,10 +40,10 @@ export function AdminPanel() {
     setProfiles(personRows)
     const byId = new Map(personRows.map(p => [p.id, p]))
     setMembers((roles ?? []).map(row => ({
-      user_id: row.user_id,
+      user_id: row.user_id ?? '',
       role: row.role as StaffRole,
-      display_name: byId.get(row.user_id)?.display_name || 'TalkMora member',
-      username: byId.get(row.user_id)?.username ?? null,
+      display_name: byId.get(row.user_id ?? '')?.display_name || 'TalkMora member',
+      username: byId.get(row.user_id ?? '')?.username ?? null,
     })))
     setLoading(false)
   }
