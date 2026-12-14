@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CheckCircle2, Circle, Globe, KeyRound, Languages, Shield, Sparkles, Volume2, Loader2, LogOut, Camera } from 'lucide-react'
 import { currentUser } from '../lib/demo-data'
 import { integrations } from '../integrations/config'
@@ -70,6 +71,7 @@ export function Settings() {
     <PageFrame title="Settings" description="Account, language, privacy, notifications and appearance.">
       <div className="space-y-4">
         <AccountSection />
+        <IdentitySection />
         <LanguageSection prefs={prefs} onUpdate={updatePrefs} live={live} />
         <PrivacySection prefs={prefs} onUpdate={updatePrefs} live={live} />
         <NotificationsSection prefs={prefs} onUpdate={updatePrefs} />
@@ -77,6 +79,23 @@ export function Settings() {
         <IntegrationsSection />
       </div>
     </PageFrame>
+  )
+}
+
+function IdentitySection() {
+  return (
+    <Section title="Identity verification">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <Shield className="mt-0.5 h-5 w-5 text-accent-strong" />
+          <div>
+            <p className="text-sm font-semibold text-ink">Verify your identity</p>
+            <p className="mt-1 max-w-lg text-xs leading-relaxed text-ink-secondary">Submit a National ID, driving licence or passport image through our private verification flow and check your review status.</p>
+          </div>
+        </div>
+        <Button asChild={false} onClick={() => { window.location.assign('/identity-verification') }}>Open verification</Button>
+      </div>
+    </Section>
   )
 }
 
