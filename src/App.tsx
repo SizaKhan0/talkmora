@@ -19,6 +19,7 @@ import { Register } from './pages/auth/Register'
 import { ForgotPassword } from './pages/auth/ForgotPassword'
 import { ResetPassword } from './pages/auth/ResetPassword'
 import { IdentityVerification } from './pages/IdentityVerification'
+import { AdminVerificationSettings } from './pages/AdminVerificationSettings'
 
 export default function App() {
   return (
@@ -69,6 +70,7 @@ export default function App() {
               <Route path="groups" element={<Groups />} />
               <Route path="settings" element={<Settings />} />
               <Route path="identity-verification" element={<IdentityVerification />} />
+              <Route path="admin/verification" element={<AdminVerificationSettings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
