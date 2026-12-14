@@ -20,6 +20,7 @@ import { ForgotPassword } from './pages/auth/ForgotPassword'
 import { ResetPassword } from './pages/auth/ResetPassword'
 import { IdentityVerification } from './pages/IdentityVerification'
 import { AdminVerificationSettings } from './pages/AdminVerificationSettings'
+import { RequireIdentityApproval } from './components/RequireIdentityApproval'
 
 export default function App() {
   return (
@@ -58,7 +59,7 @@ export default function App() {
             <Route
               element={
                 <RequireAuth>
-                  <AppShell />
+                  <RequireIdentityApproval><AppShell /></RequireIdentityApproval>
                 </RequireAuth>
               }
             >
