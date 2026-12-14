@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { CheckCircle2, Clock3, FileImage, Loader2, ShieldCheck, UploadCloud, XCircle } from 'lucide-react'
 import { PageFrame } from '../components/PageFrame'
 import { Button } from '../components/ui/Button'
@@ -36,6 +37,7 @@ export function IdentityVerification() {
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [featureEnabled, setFeatureEnabled] = useState<boolean | null>(null)
 
   const loadSubmission = useCallback(async () => {
     if (!supabase || !user) { setLoading(false); return }
@@ -51,6 +53,16 @@ export function IdentityVerification() {
     setLoading(false)
   }, [user])
 
+  useEffect(() => {
+    let active = true
+    async function loadFeature() {
+      if (!supabase) { if (active) setFeatureEnabled(false); return }
+      const { data } = await supabase.from('app_feature_settings').select('enabled').eq('key','identity_verification').maybeSingle()
+      if (active) setFeatureEnabled(Boolean(data?.enabled))
+    }
+    void loadFeature()
+    return () => { active = false }
+  }, [])
   useEffect(() => { void loadSubmission() }, [loadSubmission])
 
   async function submit(event: React.FormEvent) {
@@ -101,7 +113,8 @@ export function IdentityVerification() {
   }
 
   const canSubmit = !submission || submission.status === 'rejected'
-  const docLabel = documentType === 'nid' ? 'National ID (NID)' : documentType === 'driving_license' ? 'Driving licence' : 'Passport'
+  if (featureEnabled === null) return <PageFrame title="Identity verification"><p className="text-sm text-ink-muted">Loading…</p></PageFrame>
+  if (!featureEnabled) return <Navigate to="/" replace />
 
   return (
     <PageFrame title="Identity verification" description="Verify your identity with a secure document upload.">
