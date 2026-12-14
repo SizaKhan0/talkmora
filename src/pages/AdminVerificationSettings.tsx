@@ -50,7 +50,7 @@ export function AdminVerificationSettings() {
       <div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-accent-strong"/><div><h2 className="text-sm font-semibold text-ink">Identity verification</h2><p className="text-xs text-ink-secondary">One switch controls the user-facing verification flow.</p></div></div>
       <div className="flex items-center justify-between gap-4 rounded-xl bg-raised p-4">
         <div><p className="text-sm font-medium text-ink">{enabled ? 'Enabled' : 'Disabled'}</p><p className="mt-1 text-xs text-ink-secondary">{enabled ? 'Users must complete identity verification after email verification.' : 'Verification is hidden. Users continue with email OTP.'}</p></div>
-        <Switch checked={enabled} onCheckedChange={toggle} disabled={saving}/>
+        <Switch checked={enabled} onChange={toggle} disabled={saving}/>
       </div>
       <p className="text-xs leading-relaxed text-ink-muted">Only accounts with the trusted Supabase app_metadata role admin or super_admin can change this setting. New installations default to disabled.</p>
     </section>
