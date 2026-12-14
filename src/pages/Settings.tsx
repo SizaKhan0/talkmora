@@ -93,7 +93,7 @@ function IdentitySection() {
             <p className="mt-1 max-w-lg text-xs leading-relaxed text-ink-secondary">Submit a National ID, driving licence or passport image through our private verification flow and check your review status.</p>
           </div>
         </div>
-        <Button asChild={false} onClick={() => { window.location.assign('/identity-verification') }}>Open verification</Button>
+        <Link to="/identity-verification" className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-fg transition-colors hover:bg-primary-strong">Open verification</Link>
       </div>
     </Section>
   )
