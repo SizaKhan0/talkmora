@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Mail, Phone, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Mail, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
@@ -8,34 +8,28 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { NoticeBanner } from '../ui/NoticeBanner'
 
-type Method = 'phone' | 'email'
-
 interface AuthMethodsProps {
   mode: 'register' | 'login'
 }
 
 export function AuthMethods({ mode }: AuthMethodsProps) {
-  const { sendEmailOtp, sendPhoneOtp, verifyEmailOtp, verifyPhoneOtp, signInWithGoogle } = useAuth()
+  const { sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
-  const [method, setMethod] = useState<Method>('email')
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('+880')
   const [otp, setOtp] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
   const isRegister = mode === 'register'
-  const destination = method === 'email' ? email.trim() : phone.trim()
+  const destination = email.trim()
 
   async function requestOtp(event: React.FormEvent) {
     event.preventDefault()
     setError(null)
     setLoading(true)
-    const result = method === 'email'
-      ? await sendEmailOtp(email, displayName)
-      : await sendPhoneOtp(phone, displayName)
+    const result = await sendEmailOtp(email, displayName)
     setLoading(false)
     if (result) {
       setError(result.message)
@@ -47,9 +41,7 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
   async function resendOtp() {
     setError(null)
     setLoading(true)
-    const result = method === 'email'
-      ? await sendEmailOtp(email, displayName)
-      : await sendPhoneOtp(phone, displayName)
+    const result = await sendEmailOtp(email, displayName)
     setLoading(false)
     if (result) setError(result.message)
     else setOtp('')
@@ -63,9 +55,7 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
     }
     setError(null)
     setLoading(true)
-    const result = method === 'email'
-      ? await verifyEmailOtp(email, otp)
-      : await verifyPhoneOtp(phone, otp)
+    const result = await verifyEmailOtp(email, otp)
     setLoading(false)
     if (result) {
       setError(result.message)
@@ -129,10 +119,6 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
                 <div className="relative flex justify-center"><span className="bg-bg px-3 text-[11px] uppercase tracking-[0.16em] text-ink-muted">or continue with</span></div>
               </div>
 
-              <div className="rounded-xl border border-line bg-raised px-3.5 py-3 text-xs text-ink-secondary">
-                Phone number OTP is temporarily unavailable. You can continue securely with email or Google.
-              </div>
-
               <form onSubmit={requestOtp} className="space-y-4">
                 <Input
                     label="Email address"
@@ -157,7 +143,7 @@ export function AuthMethods({ mode }: AuthMethodsProps) {
           ) : (
             <form onSubmit={confirmOtp} className="space-y-4">
               <button type="button" onClick={() => { setOtpSent(false); setOtp(''); setError(null) }} className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-strong hover:underline">
-                <ArrowLeft className="h-3.5 w-3.5" /> Change {method === 'email' ? 'email' : 'number'}
+                <ArrowLeft className="h-3.5 w-3.5" /> Change email
               </button>
               <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] px-4 py-5 text-center">
                 <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent/15 text-accent-strong">
