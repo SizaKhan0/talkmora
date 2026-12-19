@@ -312,6 +312,7 @@ export async function sendAttachment(
   const safeName = file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-120) || 'attachment'
   const objectPath = `${conversationId}/${meId}/${crypto.randomUUID()}-${safeName}`
   const messageType = file.type.startsWith('image/') ? 'image' : 'file'
+  let uploaded = false
 
   try {
     const { error: uploadError } = await supabase!.storage
@@ -322,6 +323,7 @@ export async function sendAttachment(
         upsert: false,
       })
     if (uploadError) return fail(uploadError.message)
+    uploaded = true
 
     const { data, error } = await supabase!
       .from('messages')
