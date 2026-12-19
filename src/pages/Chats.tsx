@@ -313,7 +313,6 @@ export function Chats() {
           onVoiceMessage={handleVoiceMessage}
           onAttachment={handleAttachment}
           onBack={() => setMobilePane('list')}
-          live={live}
         />
       </div>
 
