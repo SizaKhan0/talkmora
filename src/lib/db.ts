@@ -518,13 +518,25 @@ export async function ensureDirectConversation(
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
   try {
-    // Resolve the actor from the active Supabase session instead of trusting
-    // a potentially stale UI/profile id. The conversations INSERT RLS policy
-    // requires created_by to equal auth.uid() for this exact request.
-    const { data: authData, error: authError } = await supabase!.auth.getUser()
+    // Pin the exact, verified session token onto PostgREST before the write.
+    // This prevents a stale/default REST Authorization header from evaluating
+    // the INSERT under a different auth.uid() than the user we just verified.
+    const { data: sessionData, error: sessionError } = await supabase!.auth.getSession()
+    const session = sessionData.session
+    if (sessionError || !session?.access_token || !session.user?.id) {
+      return fail('Your session has expired. Please sign in again.')
+    }
+
+    const { data: authData, error: authError } = await supabase!.auth.getUser(session.access_token)
     const authenticatedUserId = authData.user?.id
-    if (authError || !authenticatedUserId) return fail('Your session has expired. Please sign in again.')
+    if (authError || !authenticatedUserId || authenticatedUserId !== session.user.id) {
+      return fail('Your sign-in session could not be verified. Please sign in again.')
+    }
     if (authenticatedUserId === otherId) return fail('You cannot start a conversation with yourself.')
+
+    // Supabase JS exposes the PostgREST client so the same token used above is
+    // explicitly applied to the INSERT and its RLS check (auth.uid()).
+    supabase!.rest.auth(session.access_token)
 
     const actorId = authenticatedUserId
     const existing = await findDirectConversation(actorId, otherId)
