@@ -28,6 +28,12 @@ if (!URL || !ANON) {
 
 const redact = (t) => (t ? `${String(t).slice(0, 10)}…[REDACTED]` : '(none)')
 
+/** Mirror important lines into the Actions annotation channel (API-readable). */
+function notice(title, text) {
+  const clean = String(text).replace(/\r?\n/g, ' | ').slice(0, 3000)
+  console.log(`::notice title=${String(title).replace(/[:\r\n]/g, ' ')}::${clean}`)
+}
+
 function authHeaders(jwt, extra = {}) {
   const h = { apikey: ANON, 'Content-Type': 'application/json', ...extra }
   if (jwt) h.Authorization = `Bearer ${jwt}`
@@ -37,6 +43,7 @@ function authHeaders(jwt, extra = {}) {
 function log(label, res, body) {
   const b = typeof body === 'string' ? body : JSON.stringify(body)
   console.log(`  ${label}: HTTP ${res.status} ${b.length > 400 ? b.slice(0, 400) + '…' : b}`)
+  notice(label, `HTTP ${res.status} ${b.slice(0, 500)}`)
 }
 
 /* ── temp inbox (mail.tm) ─────────────────────────────────────────────── */
@@ -97,6 +104,7 @@ async function makeUser(tag) {
   })
   const signupBody = await signup.json().catch(() => ({}))
   console.log(`[${tag}] signup: HTTP ${signup.status}${signupBody.error_description ? ` (${signupBody.error_description})` : ''}`)
+  notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${signupBody.error_description || ''}`.slice(0, 300))
   if (!signup.ok && signup.status !== 422) throw new Error(`signup failed for ${tag}`)
 
   let login = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
@@ -143,6 +151,7 @@ async function probe() {
   const a = await makeUser('a')
   const b = await makeUser('b')
   console.log(`A=${a.id}  B=${b.id}`)
+  notice('test users', `A=${a.id} B=${b.id}`)
 
   const p2 = await frontendCreateConversation(a.jwt, a.id)
   log('P2 frontend request (POST ?select=id, return=representation, created_by=self)', p2.res, p2.body)
@@ -170,6 +179,7 @@ const results = []
 function record(n, name, pass, detail = '') {
   results.push({ n, name, pass })
   console.log(`  ${pass ? 'PASS' : 'FAIL'}  ${n}. ${name}${detail ? ` — ${detail}` : ''}`)
+  notice(`R${n} ${pass ? 'PASS' : 'FAIL'}`, `${name} — ${detail}`)
 }
 
 async function rpc(jwt, fn, args) {
@@ -295,5 +305,6 @@ try {
   if (MODE !== 'probe') await regression()
 } catch (err) {
   console.error('E2E crashed:', err.message)
+  notice('E2E crashed', err.message)
   process.exit(1)
 }
