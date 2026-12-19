@@ -516,20 +516,30 @@ export async function ensureDirectConversation(
   meId: string,
   otherId: string,
 ): Promise<Result<string>> {
-  const existing = await findDirectConversation(meId, otherId)
-  if (!existing.ok) return existing
-  if (existing.data) return ok(existing.data)
   if (!guard()) return fail('Supabase is not configured.')
   try {
+    // Resolve the actor from the active Supabase session instead of trusting
+    // a potentially stale UI/profile id. The conversations INSERT RLS policy
+    // requires created_by to equal auth.uid() for this exact request.
+    const { data: authData, error: authError } = await supabase!.auth.getUser()
+    const authenticatedUserId = authData.user?.id
+    if (authError || !authenticatedUserId) return fail('Your session has expired. Please sign in again.')
+    if (authenticatedUserId === otherId) return fail('You cannot start a conversation with yourself.')
+
+    const actorId = authenticatedUserId
+    const existing = await findDirectConversation(actorId, otherId)
+    if (!existing.ok) return existing
+    if (existing.data) return ok(existing.data)
+
     const { data: conv, error } = await supabase!
       .from('conversations')
-      .insert({ kind: 'direct', created_by: meId })
+      .insert({ kind: 'direct', created_by: actorId })
       .select('id')
       .single()
     if (error) return fail(error.message)
     const conversationId = conv.id as string
     const { error: memberError } = await supabase!.from('conversation_members').insert([
-      { conversation_id: conversationId, user_id: meId, role: 'owner' },
+      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
       { conversation_id: conversationId, user_id: otherId, role: 'member' },
     ])
     if (memberError) return fail(memberError.message)
