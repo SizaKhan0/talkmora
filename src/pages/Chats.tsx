@@ -218,21 +218,33 @@ export function Chats() {
     }))
   }
 
-  function handleVoiceMessage() {
-    if (live) {
-      showToast(
-        'Voice messages are not connected yet',
-        'Real voice notes need audio storage (a later batch) — nothing is saved to your account from here.',
-      )
+  async function handleVoiceMessage(file: File) {
+    if (live && user && selectedId) {
+      const result = await sendAttachment(selectedId, user.id, file, 'voice')
+      if (!result.ok) {
+        showToast('Voice message not sent', result.message)
+        return
+      }
+      const message = result.data
+      updateSelected((conversation) => ({
+        ...conversation,
+        preview: '🎤 Voice message',
+        time: message.time,
+        messages: [...conversation.messages, message],
+      }))
       return
     }
+
+    const localUrl = URL.createObjectURL(file)
     const message: ChatMessage = {
       id: `local-${Date.now()}`,
       senderId: 'me',
       text: '',
       time: new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
       type: 'voice',
-      voiceDuration: '0:04',
+      mediaUrl: localUrl,
+      mediaName: file.name,
+      mediaMimeType: file.type,
       status: 'sent',
     }
     updateSelected((conversation) => ({
