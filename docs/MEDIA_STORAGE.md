@@ -33,7 +33,8 @@ Use the already-configured Supabase browser client and the signed-in user's sess
 3. Insert a `messages` row with the conversation id, current sender id, `message_type` (`image` or `file`), a user-visible filename in `body`, and the object path in `media_path`.
 4. If message insertion fails, remove the just-uploaded object to avoid an orphan.
 5. For display/download, create short-lived signed URLs only after the message has been read through the existing conversation RLS policy. Never make the bucket public.
-6. Treat the uploaded filename as untrusted text; escape it in the UI and never use it as an object path.
+6. Voice notes are recorded in the browser with `MediaRecorder`, uploaded as private audio objects, and played back through short-lived signed URLs. If microphone permission is denied or recording is unsupported, show a clear error and do not create a placeholder message.
+7. Treat the uploaded filename as untrusted text; escape it in the UI and never use it as an object path.
 
 ## Rollout checklist
 
