@@ -27,7 +27,6 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
   const fileInputRef = useRef<HTMLInputElement>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const audioChunksRef = useRef<BlobPart[]>([])
-  const recordingStartedAt = useRef<number>(0)
 
   function submit() {
     const trimmed = text.trim()
@@ -62,14 +61,14 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
         ? new MediaRecorder(stream, { mimeType: preferredType })
         : new MediaRecorder(stream)
       audioChunksRef.current = []
-      recordingStartedAt.current = Date.now()
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) audioChunksRef.current.push(event.data)
       }
       recorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop())
-        const mimeType = recorder.mimeType || 'audio/webm'
-        const blob = new Blob(audioChunksRef.current, { type: mimeType })
+        const recorderMimeType = recorder.mimeType || 'audio/webm'
+        const mimeType = recorderMimeType.split(';')[0]
+        const blob = new Blob(audioChunksRef.current, { type: recorderMimeType })
         audioChunksRef.current = []
         setRecording(false)
         if (blob.size === 0) {
