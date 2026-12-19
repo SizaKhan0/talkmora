@@ -38,6 +38,28 @@ function BengaliSpeechToText({ onUseTranscript }: { onUseTranscript: (value: str
 
   useEffect(() => () => workerRef.current?.terminate(), [])
 
+  function cancelLoading() {
+    workerRef.current?.terminate()
+    workerRef.current = null
+    setStatus('idle')
+    setProgress(0)
+    setStage('Loading cancelled. Fully verified assets may remain cached.')
+  }
+
+  async function removeDownloadedModel() {
+    workerRef.current?.terminate()
+    workerRef.current = null
+    try {
+      if ('caches' in window) await window.caches.delete('talkmora-shruti-bengali-v1')
+    } catch {
+      showToast('Could not clear model cache', 'Your browser did not allow cached speech assets to be removed.')
+      return
+    }
+    setStatus('idle')
+    setProgress(0)
+    setStage('Downloaded speech assets removed from this browser.')
+  }
+
   function loadModel() {
     if (workerRef.current) workerRef.current.terminate()
     setStatus('loading')
@@ -133,12 +155,15 @@ function BengaliSpeechToText({ onUseTranscript }: { onUseTranscript: (value: str
             Convert a Bengali or Bengali-English voice recording into editable text on this device. Audio is not uploaded.
           </p>
         </div>
-        {status !== 'ready' ? (
-          <Button size="sm" onClick={loadModel} disabled={status === 'loading'} icon={status === 'loading' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}>
-            {status === 'loading' ? 'Loading model…' : 'Load speech model'}
-          </Button>
+        {status === 'loading' ? (
+          <Button size="sm" variant="ghost" onClick={cancelLoading}>Cancel</Button>
+        ) : status === 'ready' ? (
+          <div className="flex items-center gap-2">
+            <Badge tone="success">Model ready</Badge>
+            <Button size="sm" variant="ghost" onClick={removeDownloadedModel}>Remove model</Button>
+          </div>
         ) : (
-          <Badge tone="success">Model ready</Badge>
+          <Button size="sm" onClick={loadModel} icon={<Upload className="h-3.5 w-3.5" />}>Load speech model</Button>
         )}
       </div>
 
