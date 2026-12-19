@@ -559,20 +559,26 @@ export async function createGroupConversation(
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
   try {
+    // Use the verified session identity for both the creator field and owner
+    // membership; never trust a caller-provided profile id for RLS decisions.
+    const { data: authData, error: authError } = await supabase!.auth.getUser()
+    const actorId = authData.user?.id
+    if (authError || !actorId) return fail('Your session has expired. Please sign in again.')
+
     // Avoid RETURNING the new conversation before its owner membership
     // exists; the SELECT policy intentionally allows members only.
     const conversationId = crypto.randomUUID()
     const { error } = await supabase!
       .from('conversations')
-      .insert({ id: conversationId, kind: 'group', title, created_by: meId })
+      .insert({ id: conversationId, kind: 'group', title, created_by: actorId })
     if (error) return fail(error.message)
     const { error: groupError } = await supabase!
       .from('groups')
       .insert({ conversation_id: conversationId, description: description || null })
     if (groupError) return fail(groupError.message)
     const rows = [
-      { conversation_id: conversationId, user_id: meId, role: 'owner' },
-      ...memberIds.map((userId) => ({ conversation_id: conversationId, user_id: userId, role: 'member' })),
+      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
+      ...memberIds.filter((userId) => userId !== actorId).map((userId) => ({ conversation_id: conversationId, user_id: userId, role: 'member' })),
     ]
     const { error: memberError } = await supabase!.from('conversation_members').insert(rows)
     if (memberError) return fail(memberError.message)
