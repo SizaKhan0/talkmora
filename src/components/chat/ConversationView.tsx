@@ -26,8 +26,6 @@ interface ConversationViewProps {
   onVoiceMessage: () => void
   onAttachment: (file: File) => void
   onBack: () => void
-  /** True when messages come from the live database. */
-  live?: boolean
   className?: string
 }
 
@@ -40,7 +38,6 @@ export function ConversationView({
   onVoiceMessage,
   onAttachment,
   onBack,
-  live = false,
   className,
 }: ConversationViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
