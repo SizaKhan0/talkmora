@@ -300,6 +300,7 @@ export async function sendAttachment(
   conversationId: string,
   meId: string,
   file: File,
+  messageTypeOverride?: 'voice',
 ): Promise<Result<ChatMessage>> {
   if (!guard()) return fail('Supabase is not configured.')
   if (!file.type || !CHAT_MEDIA_TYPES.has(file.type)) {
@@ -311,7 +312,7 @@ export async function sendAttachment(
 
   const safeName = file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-120) || 'attachment'
   const objectPath = `${conversationId}/${meId}/${crypto.randomUUID()}-${safeName}`
-  const messageType = file.type.startsWith('image/') ? 'image' : 'file'
+  const messageType = messageTypeOverride ?? (file.type.startsWith('image/') ? 'image' : 'file')
   let uploaded = false
 
   try {
