@@ -513,7 +513,7 @@ export async function findDirectConversation(
 
 /** Open (or create) a direct conversation with another user. */
 export async function ensureDirectConversation(
-  meId: string,
+  _meId: string,
   otherId: string,
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
