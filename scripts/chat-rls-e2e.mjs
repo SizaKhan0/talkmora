@@ -92,6 +92,35 @@ function extractLink(body, needle) {
   return m ? m[0] : null
 }
 
+/* ── anonymous sign-in (no email needed — escapes the send-rate limit) ── */
+async function makeAnonUser(tag) {
+  const res = await fetch(`${URL}/auth/v1/token?grant_type=anonymous`, {
+    method: 'POST',
+    headers: authHeaders(null),
+    body: JSON.stringify({}),
+  })
+  const session = await res.json().catch(() => ({}))
+  if (!res.ok || !session.access_token) {
+    throw new Error(`[${tag}] anonymous sign-in failed: HTTP ${res.status} ${session.error_description || session.msg || ''}`)
+  }
+  notice(`user-${tag}`, `anonymous uid=${session.user.id}`)
+  return { id: session.user.id, email: '(anonymous)', jwt: session.access_token }
+}
+
+/** Real signup when possible; anonymous sign-in fallback when the mailbox
+ *  send-rate limit blocks new confirmation emails. */
+async function makeUserResilient(tag) {
+  try {
+    return await makeUser(tag)
+  } catch (err) {
+    if (String(err.message).includes('signup failed')) {
+      notice(`user-${tag}`, `real signup blocked (${err.message}); falling back to anonymous sign-in`)
+      return await makeAnonUser(tag)
+    }
+    throw err
+  }
+}
+
 /* ── account setup: signup → confirm → password login ────────────────── */
 async function makeUser(tag) {
   const inbox = await createInbox(tag)
@@ -148,8 +177,8 @@ async function probe() {
   const anon = await fetch(`${URL}/rest/v1/conversations?select=id&limit=1`, { headers: authHeaders(null) })
   log('P1 anon select conversations', anon, await anon.text())
 
-  const a = await makeUser('a')
-  const b = await makeUser('b')
+  const a = await makeUserResilient('a')
+  const b = await makeUserResilient('b')
   console.log(`A=${a.id}  B=${b.id}`)
   notice('test users', `A=${a.id} B=${b.id}`)
 
@@ -194,8 +223,8 @@ async function rpc(jwt, fn, args) {
 
 async function regression() {
   console.log('\n════ REGRESSION — 10 cases ════')
-  const a = await makeUser('c')
-  const b = await makeUser('d')
+  const a = await makeUserResilient('c')
+  const b = await makeUserResilient('d')
   let directId = null
 
   // 1 — authenticated user creates a direct conversation
