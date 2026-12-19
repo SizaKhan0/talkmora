@@ -18,7 +18,6 @@ const MIMETYPE = 'application/octet-stream'
 
 let engine = null
 let initialized = false
-let encoder = new TextEncoder()
 
 function send(message) {
   self.postMessage(message)
@@ -30,15 +29,20 @@ async function sha256Hex(bytes) {
 }
 
 async function fetchVerified(url, expectedHash, expectedBytes, stage) {
-  const cache = await caches.open(CACHE_NAME)
-  const cached = await cache.match(url)
+  let cache = null
+  try {
+    if ('caches' in self) cache = await self.caches.open(CACHE_NAME)
+  } catch {
+    // Storage may be disabled; the verified assets can still be used for this session.
+  }
+  const cached = cache ? await cache.match(url) : null
   if (cached) {
     const cachedBytes = await cached.arrayBuffer()
     if (await sha256Hex(cachedBytes) === expectedHash) {
       send({ type: 'progress', stage, loaded: expectedBytes || cachedBytes.byteLength, total: expectedBytes || cachedBytes.byteLength, cached: true })
       return new Uint8Array(cachedBytes)
     }
-    await cache.delete(url)
+    if (cache) await cache.delete(url)
   }
 
   const response = await fetch(url, { mode: 'cors', credentials: 'omit' })
@@ -64,7 +68,7 @@ async function fetchVerified(url, expectedHash, expectedBytes, stage) {
   if (actualHash !== expectedHash) throw new Error(stage + ' integrity check failed. The downloaded file did not match its published SHA-256.')
   if (expectedBytes && bytes.byteLength !== expectedBytes) throw new Error(stage + ' size check failed.')
   try {
-    await cache.put(url, new Response(bytes, { headers: { 'content-type': MIMETYPE } }))
+    if (cache) await cache.put(url, new Response(bytes, { headers: { 'content-type': MIMETYPE } }))
   } catch {
     // Private browsing or storage pressure: use the verified bytes for this session.
   }
@@ -137,7 +141,7 @@ self.onmessage = async function (event) {
   try {
     if (message.type === 'init') {
       if (!initialized) await startEngine()
-      send({ type: 'ready', cached: true })
+      send({ type: 'ready' })
     } else if (message.type === 'transcribe') {
       transcribe(message.pcm, message.id)
     }
