@@ -23,7 +23,7 @@ interface ConversationViewProps {
   autoTranslate: boolean
   onToggleAutoTranslate: (value: boolean) => void
   onSend: (text: string) => void
-  onVoiceMessage: () => void
+  onVoiceMessage: (file: File) => void
   onAttachment: (file: File) => void
   onBack: () => void
   className?: string
