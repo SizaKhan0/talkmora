@@ -1,0 +1,39 @@
+name: Chat RLS E2E
+
+# Root-cause probe + 10 regression cases for conversation creation (RLS).
+# Runs against the live Supabase project exactly like the frontend's PostgREST
+# requests. Uses only the publishable key — no service-role keys.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'probe | regression | all'
+        required: false
+        default: 'all'
+  push:
+    branches: [arena/07567324-talkmora]
+    paths:
+      - 'scripts/chat-rls-e2e.mjs'
+      - 'src/lib/db.ts'
+      - 'supabase/**'
+      - '.github/workflows/chat-rls-e2e.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run chat RLS probe & regression suite
+        run: node scripts/chat-rls-e2e.mjs "${MODE}"
+        env:
+          MODE: ${{ inputs.mode || 'all' }}
+          # Repository secrets take precedence over the publishable fallbacks
+          # (publishable client config only — never a service-role/secret key).
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK' }}
