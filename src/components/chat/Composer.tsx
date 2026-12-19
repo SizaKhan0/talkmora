@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { Mic, Paperclip, Send, Smile, Square } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { IconButton } from '../ui/IconButton'
@@ -48,7 +48,7 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
     }
   }
 
-  function selectAttachment(event: React.ChangeEvent<HTMLInputElement>) {
+  function selectAttachment(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
     if (file) onAttach(file)
     event.currentTarget.value = ''
