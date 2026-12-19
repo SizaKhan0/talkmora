@@ -12,6 +12,7 @@ import {
   fetchConversations,
   fetchMessages,
   sendMessage,
+  sendAttachment,
 } from '../lib/db'
 import { ChatList } from '../components/chat/ChatList'
 import { ConversationView } from '../components/chat/ConversationView'
@@ -242,6 +243,26 @@ export function Chats() {
     }))
   }
 
+  async function handleAttachment(file: File) {
+    if (!live || !user) {
+      showToast('Sign in to share files', 'Real file sharing is available in a signed-in conversation.')
+      return
+    }
+    if (!selectedId) return
+    const result = await sendAttachment(selectedId, user.id, file)
+    if (!result.ok) {
+      showToast('Attachment not sent', result.message)
+      return
+    }
+    const message = result.data
+    updateSelected((conversation) => ({
+      ...conversation,
+      preview: message.type === 'image' ? '📷 Photo' : `📎 ${file.name}`,
+      time: message.time,
+      messages: [...conversation.messages, message],
+    }))
+  }
+
   function handleNewChatSelect(contact: DemoContact) {
     setNewChatOpen(false)
     if (live && contact.userId) {
@@ -291,6 +312,7 @@ export function Chats() {
           }
           onSend={handleSend}
           onVoiceMessage={handleVoiceMessage}
+          onAttachment={handleAttachment}
           onBack={() => setMobilePane('list')}
           live={live}
         />
