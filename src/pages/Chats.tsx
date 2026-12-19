@@ -288,7 +288,6 @@ export function Chats() {
           search={search}
           onSearchChange={setSearch}
           onNewChat={() => setNewChatOpen(true)}
-          live={live}
           loading={loading && live}
           emptyHint={
             live
