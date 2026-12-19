@@ -1,0 +1,33 @@
+Third-party notices for the experimental Bengali speech recognition feature
+
+Shruti Bengali model
+Copyright 2026 Udgam Labs
+License: Apache License 2.0
+Source: https://huggingface.co/udgamlabs/shruti-bengali
+
+This product is a modified version of Shruti Hindi (Udgam Labs, Apache-2.0),
+which is itself a modified version of Cactus Whistle (Cactus Compute,
+Apache-2.0).
+
+Changes made by Udgam Labs: added 700 Bengali vocabulary pieces to Shruti
+Hindi's vocabulary and used its Hindi language tag for Bengali; retrained all
+model weights on Bengali and English speech with quantisation-aware training;
+exported as shruti-bengali.cact.
+
+The model runs in the Cactus needle engine (Cactus Compute, Apache-2.0).
+
+Cactus needle WebAssembly engine
+Copyright Cactus Compute, Inc.
+License: Apache License 2.0
+Source: https://huggingface.co/Cactus-Compute/needle3
+The engine JS and WASM are fetched at runtime from the pinned upstream Shruti
+repository revision documented in docs/BENGALI_ASR_BROWSER_POC.md. The engine
+assets are SHA-256 verified before use.
+
+Browser worker adaptation
+Based on the Shruti browser example by Udgam Labs, Apache-2.0:
+https://github.com/udgamlabs/shruti/tree/93e843aeb032026fd3d3614c8624e64feb164dbf/examples/browser
+Modified for TalkMora to pin and verify remote assets and to expose a
+same-origin worker message interface.
+
+The full Apache License 2.0 text is included in LICENSES/Apache-2.0.txt.
