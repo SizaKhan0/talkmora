@@ -13,11 +13,15 @@ export interface ChatMessage {
   text: string
   /** Clock label, e.g. "9:24 PM". */
   time: string
-  type: 'text' | 'voice' | 'image'
+  type: 'text' | 'voice' | 'image' | 'file'
   /** Sample translation shown under the original (always labelled demo). */
   translation?: string
   voiceDuration?: string
   status?: 'sent' | 'delivered' | 'read'
+  /** Short-lived signed URL for a private chat-media object. */
+  mediaUrl?: string
+  mediaName?: string
+  mediaMimeType?: string
 }
 
 export interface ChatConversation {
