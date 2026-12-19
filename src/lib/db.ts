@@ -348,6 +348,9 @@ export async function sendAttachment(
       .createSignedUrl(objectPath, 60 * 60)
     return ok({ ...message, mediaUrl: signed?.signedUrl, mediaName: file.name, mediaMimeType: file.type })
   } catch (error) {
+    if (uploaded) {
+      await supabase!.storage.from(CHAT_MEDIA_BUCKET).remove([objectPath])
+    }
     return fail(error instanceof Error ? error.message : 'Unexpected upload error')
   }
 }
