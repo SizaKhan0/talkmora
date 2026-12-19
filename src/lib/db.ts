@@ -552,7 +552,7 @@ export async function ensureDirectConversation(
 
 /** Create a group conversation with the given member ids (owner = meId). */
 export async function createGroupConversation(
-  meId: string,
+  _meId: string,
   title: string,
   description: string,
   memberIds: string[],
