@@ -8,16 +8,22 @@ interface ComposerProps {
   onSend: (text: string) => void
   /** Called when a demo voice message is "recorded". */
   onVoiceMessage: () => void
-  /** Called when the attachment button is pressed. */
-  onAttach: () => void
+  /** Called after the user selects a file. */
+  onAttach: (file: File) => void
 }
 
 const SAMPLE_EMOJIS = ['😊', '👍', '🎉', '❤️', '🙏', '👋', '✨', '😄']
+const ACCEPTED_ATTACHMENTS = [
+  'image/jpeg,image/png,image/webp,image/gif',
+  'audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/wav',
+  'video/mp4,video/webm,application/pdf,text/plain',
+].join(',')
 
 export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMessage, onAttach }: ComposerProps) {
   const [text, setText] = useState('')
   const [recording, setRecording] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   function submit() {
     const trimmed = text.trim()
@@ -42,6 +48,12 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
     }
   }
 
+  function selectAttachment(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    if (file) onAttach(file)
+    event.currentTarget.value = ''
+  }
+
   return (
     <div className="border-t border-line bg-surface px-3 py-2.5">
       {recording ? (
@@ -60,8 +72,21 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
         </div>
       ) : null}
 
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={ACCEPTED_ATTACHMENTS}
+        className="hidden"
+        aria-label="Choose an attachment"
+        onChange={selectAttachment}
+      />
+
       <div className="flex items-end gap-2">
-        <IconButton label="Attach file" icon={<Paperclip className="h-5 w-5" />} onClick={onAttach} />
+        <IconButton
+          label="Attach file"
+          icon={<Paperclip className="h-5 w-5" />}
+          onClick={() => fileInputRef.current?.click()}
+        />
 
         <div className="relative min-w-0 flex-1">
           <textarea
