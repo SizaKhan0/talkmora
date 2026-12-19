@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowLeftRight, Check, Copy, Eraser, Languages, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { ArrowLeftRight, Check, Copy, Eraser, FileAudio, Languages, LoaderCircle, Upload, Volume2 } from 'lucide-react'
 import { translationHistory as demoHistory } from '../lib/demo-data'
 import { languageByCode, languageLabel } from '../lib/languages'
 import { DEMO_SAMPLE_PHRASES, demoTranslate } from '../lib/demo-translations'
@@ -11,6 +11,174 @@ import { Button } from '../components/ui/Button'
 import { IconButton } from '../components/ui/IconButton'
 import { NoticeBanner } from '../components/ui/NoticeBanner'
 import { showToast } from '../components/ui/Toast'
+
+interface BengaliSpeechWorkerMessage {
+  type: 'progress' | 'ready' | 'result' | 'error'
+  stage?: string
+  loaded?: number
+  total?: number
+  cached?: boolean
+  id?: number
+  text?: string
+  seconds?: number
+  elapsedMs?: number
+  message?: string
+}
+
+function BengaliSpeechToText({ onUseTranscript }: { onUseTranscript: (value: string) => void }) {
+  const workerRef = useRef<Worker | null>(null)
+  const nextRequestId = useRef(1)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
+  const [stage, setStage] = useState('')
+  const [progress, setProgress] = useState(0)
+  const [file, setFile] = useState<File | null>(null)
+  const [transcript, setTranscript] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [meta, setMeta] = useState('')
+
+  useEffect(() => () => workerRef.current?.terminate(), [])
+
+  function loadModel() {
+    if (workerRef.current) workerRef.current.terminate()
+    setStatus('loading')
+    setProgress(0)
+    setStage('Starting secure speech engine…')
+    setMeta('')
+    const workerUrl = `${import.meta.env.BASE_URL}workers/shruti-bengali-worker.js`
+    const worker = new Worker(workerUrl)
+    workerRef.current = worker
+    worker.onmessage = (event: MessageEvent<BengaliSpeechWorkerMessage>) => {
+      const message = event.data
+      if (message.type === 'progress') {
+        setStage(message.stage || 'Downloading speech assets…')
+        setProgress(message.total ? Math.min(100, Math.round((message.loaded || 0) / message.total * 100)) : 0)
+      } else if (message.type === 'ready') {
+        setStatus('ready')
+        setProgress(100)
+        setStage('Bengali speech model is ready on this device.')
+        showToast('Speech recognition ready', 'The verified model is loaded. Audio is processed locally.')
+      } else if (message.type === 'result') {
+        setTranscript(message.text || '')
+        setMeta(`${(message.seconds || 0).toFixed(1)} seconds of audio · ${((message.elapsedMs || 0) / 1000).toFixed(2)} seconds processing`)
+        setBusy(false)
+      } else if (message.type === 'error') {
+        setBusy(false)
+        setStatus('failed')
+        setStage(message.message || 'Speech recognition could not start.')
+        showToast('Speech recognition unavailable', message.message || 'Please try again.')
+      }
+    }
+    worker.onerror = () => {
+      setBusy(false)
+      setStatus('failed')
+      setStage('The speech worker failed to start. Check the browser console or try another browser.')
+      showToast('Speech recognition unavailable', 'The speech worker could not start.')
+    }
+    worker.postMessage({ type: 'init' })
+  }
+
+  function chooseAudio(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.currentTarget.files?.[0] || null
+    event.currentTarget.value = ''
+    if (!selected) return
+    if (!selected.type.startsWith('audio/')) {
+      showToast('Unsupported file', 'Choose an audio file such as WAV, MP3, M4A, OGG or WebM.')
+      return
+    }
+    if (selected.size > 50 * 1024 * 1024) {
+      showToast('Audio file is too large', 'Choose an audio file smaller than 50 MB.')
+      return
+    }
+    setFile(selected)
+    setTranscript('')
+    setMeta('')
+  }
+
+  async function transcribeAudio() {
+    if (!file || !workerRef.current || status !== 'ready' || busy) return
+    setBusy(true)
+    setTranscript('')
+    setMeta('Preparing audio locally…')
+    try {
+      if (!window.OfflineAudioContext) throw new Error('This browser cannot resample audio for local transcription.')
+      const decoder = new OfflineAudioContext(1, 1, 16000)
+      const decoded = await decoder.decodeAudioData(await file.arrayBuffer())
+      if (!decoded.length) throw new Error('The selected audio file is empty.')
+      const pcm = new Float32Array(decoded.length)
+      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+        const samples = decoded.getChannelData(channel)
+        for (let index = 0; index < samples.length; index++) pcm[index] += samples[index] / decoded.numberOfChannels
+      }
+      if (pcm.length < 4800) throw new Error('The recording is too short. Please choose at least 0.3 seconds of audio.')
+      const id = nextRequestId.current++
+      workerRef.current.postMessage({ type: 'transcribe', id, pcm }, [pcm.buffer])
+      setMeta('Transcribing on this device…')
+    } catch (error) {
+      setBusy(false)
+      setMeta('')
+      showToast('Could not read audio', error instanceof Error ? error.message : 'Try another audio file.')
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-4 md:p-5 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <FileAudio className="h-4 w-4 text-accent-strong" />
+            <h2 className="text-sm font-semibold text-ink">Bangla speech recognition</h2>
+            <Badge tone="demo">Experimental</Badge>
+          </div>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">
+            Convert a Bengali or Bengali-English voice recording into editable text on this device. Audio is not uploaded.
+          </p>
+        </div>
+        {status !== 'ready' ? (
+          <Button size="sm" onClick={loadModel} disabled={status === 'loading'} icon={status === 'loading' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}>
+            {status === 'loading' ? 'Loading model…' : 'Load speech model'}
+          </Button>
+        ) : (
+          <Badge tone="success">Model ready</Badge>
+        )}
+      </div>
+
+      {status === 'loading' ? (
+        <div className="space-y-1.5">
+          <div className="flex justify-between gap-2 text-[11px] text-ink-muted"><span>{stage}</span><span>{progress}%</span></div>
+          <progress className="h-1.5 w-full accent-primary" max={100} value={progress} />
+        </div>
+      ) : null}
+      {status === 'failed' ? <p role="alert" className="text-xs text-accent-strong">{stage}</p> : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-4 text-xs font-medium text-ink hover:border-accent/60">
+          <FileAudio className="h-3.5 w-3.5" />
+          Choose audio
+          <input className="sr-only" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.webm,.flac" onChange={chooseAudio} />
+        </label>
+        <Button size="sm" variant="secondary" onClick={transcribeAudio} disabled={!file || status !== 'ready' || busy} icon={busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <FileAudio className="h-3.5 w-3.5" />}>
+          {busy ? 'Transcribing…' : 'Transcribe audio'}
+        </Button>
+        {file ? <span className="max-w-full truncate text-[11px] text-ink-muted">{file.name}</span> : null}
+      </div>
+
+      {meta ? <p className="text-[11px] text-ink-muted">{meta}</p> : null}
+      {transcript ? (
+        <div className="space-y-2">
+          <label className="block text-xs font-medium text-ink-secondary" htmlFor="bengali-asr-transcript">Editable transcript</label>
+          <textarea id="bengali-asr-transcript" value={transcript} onChange={(event) => setTranscript(event.target.value)} rows={3} className="tm-input resize-y leading-relaxed" />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => onUseTranscript(transcript)}>Use in translation</Button>
+            <Button size="sm" variant="ghost" onClick={() => setTranscript('')}>Clear transcript</Button>
+          </div>
+        </div>
+      ) : null}
+      <p className="text-[10px] leading-relaxed text-ink-muted">
+        First load downloads the model (about 30 MB) and verified WebAssembly engine files. After caching, it can work offline. Experimental accuracy; review the transcript before using it.
+      </p>
+    </section>
+  )
+}
 
 export function Translation() {
   const [from, setFrom] = useState('bn')
@@ -38,10 +206,11 @@ export function Translation() {
       description="Translate text between Bangla, English, Arabic, Hindi, Spanish, French, Chinese, Japanese and 16 more languages."
     >
       <div className="space-y-5">
-        <NoticeBanner tone="demo" title="Demo mode — no AI translation provider is connected">
-          Results come from a small preset phrasebook and are labelled “Demo”. Unmatched text shows no
-          fake output. Real translation (Hugging Face) arrives in a later build batch.
+        <NoticeBanner tone="demo" title="Translation is still in demo mode">
+          The current result panel uses a small preset phrasebook. Speech recognition below is a separate experimental feature and does not provide machine translation.
         </NoticeBanner>
+
+        <BengaliSpeechToText onUseTranscript={(value) => { setFrom('bn'); setText(value) }} />
 
         {/* Language pair */}
         <div className="flex flex-wrap items-end gap-2">
@@ -146,8 +315,7 @@ export function Translation() {
                     <Languages className="h-7 w-7 text-ink-muted/50" />
                     <p className="mt-2 text-xs font-medium text-ink-secondary">No demo translation available</p>
                     <p className="mt-1 max-w-[260px] text-[11px] leading-relaxed text-ink-muted">
-                      This build only translates preset phrases. Try a sample below — real translation
-                      arrives when a provider is connected.
+                      This build only translates preset phrases. Try a sample below — real translation arrives when a provider is connected.
                     </p>
                   </div>
                 )}
