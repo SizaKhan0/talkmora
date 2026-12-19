@@ -35,6 +35,12 @@ Sources:
 - https://huggingface.co/udgamlabs/shruti-bengali
 - https://huggingface.co/bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium
 
+## Runtime packaging decision
+
+Udgam Labs' current model page also describes `shruti-onnx` browser/Node packages (32–53 MB per language), but its own published report says none of the 22 language packages passed all six of its checks (13 were mixed and 9 failed). Do not adopt the ONNX wrapper as a blanket production choice. The browser proof of concept therefore uses the upstream Cactus needle WebAssembly engine directly, matching the model's `.cact` artifact and the official browser example. This still needs TalkMora browser/device testing.
+
+Source: https://udgamlabs.com/models/shruti/bengali
+
 ## Browser integration findings
 
 The official Shruti repository includes a browser example with a Web Worker that:
