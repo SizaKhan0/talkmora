@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, CheckCheck, Languages, Pause, Play } from 'lucide-react'
+import { Check, CheckCheck, Download, FileText, Languages, Pause, Play } from 'lucide-react'
 import type { ChatMessage } from '../../lib/chat-types'
 import { cn } from '../../lib/utils'
 import { Avatar } from '../ui/Avatar'
@@ -8,9 +8,7 @@ interface MessageBubbleProps {
   message: ChatMessage
   isMine: boolean
   senderName: string
-  /** Group chats show the sender name (and avatar) on received messages. */
   isGroup: boolean
-  /** Open the demo translation immediately (auto-translate preference). */
   autoTranslate: boolean
 }
 
@@ -36,11 +34,38 @@ export function MessageBubble({ message, isMine, senderName, isGroup, autoTransl
         >
           {message.type === 'voice' ? (
             <VoiceContent message={message} isMine={isMine} />
+          ) : message.type === 'image' && message.mediaUrl ? (
+            <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block">
+              <img
+                src={message.mediaUrl}
+                alt={message.mediaName ?? 'Shared image'}
+                loading="lazy"
+                className="max-h-72 max-w-full rounded-xl object-contain"
+              />
+              {message.text ? <p className="mt-1 text-xs text-ink-secondary">{message.text}</p> : null}
+            </a>
+          ) : message.type === 'file' ? (
+            <a
+              href={message.mediaUrl ?? undefined}
+              target="_blank"
+              rel="noreferrer"
+              download={message.mediaName ?? message.text}
+              className={cn(
+                'flex min-w-[180px] items-center gap-3 rounded-xl px-2 py-2',
+                'text-ink transition-colors hover:bg-ink/[0.05]',
+                !message.mediaUrl && 'pointer-events-none opacity-60',
+              )}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                <FileText className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm">{message.mediaName ?? message.text}</span>
+              <Download className="h-4 w-4 shrink-0 text-ink-muted" />
+            </a>
           ) : (
             <p className="whitespace-pre-wrap text-[14.5px] leading-relaxed text-ink">{message.text}</p>
           )}
 
-          {/* Meta row */}
           <div className={cn('mt-0.5 flex items-center gap-1 text-[10px] text-ink-muted', isMine ? 'justify-end' : 'justify-start')}>
             <span>{message.time}</span>
             {isMine && message.status ? (
@@ -55,7 +80,6 @@ export function MessageBubble({ message, isMine, senderName, isGroup, autoTransl
           </div>
         </div>
 
-        {/* Translation */}
         {message.translation ? (
           <div className="mt-1">
             {translationOpen ? (
@@ -103,7 +127,6 @@ function VoiceContent({ message, isMine }: { message: ChatMessage; isMine: boole
       >
         {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
       </button>
-
       <div className="flex h-6 items-center gap-[3px]" aria-hidden>
         {Array.from({ length: 18 }).map((_, index) => (
           <span
@@ -113,7 +136,6 @@ function VoiceContent({ message, isMine }: { message: ChatMessage; isMine: boole
           />
         ))}
       </div>
-
       <span className="text-[10px] text-ink-muted">{message.voiceDuration}</span>
     </div>
   )
