@@ -126,14 +126,21 @@ async function makeUser(tag) {
   const inbox = await createInbox(tag)
   const email = inbox.address
   const password = `Rls${tag}Pass2026!x`
-  const signup = await fetch(`${URL}/auth/v1/signup`, {
-    method: 'POST',
-    headers: authHeaders(null),
-    body: JSON.stringify({ email, password, data: { display_name: `RLS ${tag}` } }),
-  })
-  const signupBody = await signup.json().catch(() => ({}))
-  console.log(`[${tag}] signup: HTTP ${signup.status}${signupBody.error_description ? ` (${signupBody.error_description})` : ''}`)
-  notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${signupBody.error_description || ''}`.slice(0, 300))
+  let signup, signupBody
+  const deadline = Date.now() + 55 * 60_000
+  for (;;) {
+    signup = await fetch(`${URL}/auth/v1/signup`, {
+      method: 'POST',
+      headers: authHeaders(null),
+      body: JSON.stringify({ email, password, data: { display_name: `RLS ${tag}` } }),
+    })
+    signupBody = await signup.json().catch(() => ({}))
+    console.log(`[${tag}] signup: HTTP ${signup.status}${signupBody.error_description ? ` (${signupBody.error_description})` : ''}`)
+    notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${signupBody.error_description || ''}`.slice(0, 300))
+    if (signup.status !== 429 || Date.now() > deadline) break
+    console.log(`[${tag}] email send-rate limited — waiting 5 min for the window to reset…`)
+    await sleep(5 * 60_000)
+  }
   if (!signup.ok && signup.status !== 422) throw new Error(`signup failed for ${tag}`)
 
   let login = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
@@ -173,6 +180,14 @@ async function frontendCreateConversation(jwt, createdBy) {
 
 async function probe() {
   console.log('\n════ PROBE — exact failing operation (mirrors src/lib/db.ts) ════')
+
+  const settings = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: ANON } })
+  log('P0 auth settings (public endpoint — provider/autoconfirm config)', settings, await settings.text())
+
+  const openapi = await fetch(`${URL}/rest/v1/`, {
+    headers: { apikey: ANON, Accept: 'application/openapi+json' },
+  })
+  console.log(`  P0b rest openapi as anon: HTTP ${openapi.status}`)
 
   const anon = await fetch(`${URL}/rest/v1/conversations?select=id&limit=1`, { headers: authHeaders(null) })
   log('P1 anon select conversations', anon, await anon.text())
