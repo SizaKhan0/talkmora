@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { showToast } from '../ui/Toast'
 import { Mic, Paperclip, Send, Smile, Square } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { IconButton } from '../ui/IconButton'
@@ -6,8 +7,8 @@ import { IconButton } from '../ui/IconButton'
 interface ComposerProps {
   placeholder?: string
   onSend: (text: string) => void
-  /** Called when a demo voice message is "recorded". */
-  onVoiceMessage: () => void
+  /** Called with a real audio recording after the user stops recording. */
+  onVoiceMessage: (file: File) => void
   /** Called after the user selects a file. */
   onAttach: (file: File) => void
 }
@@ -24,6 +25,9 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
   const [recording, setRecording] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<BlobPart[]>([])
+  const recordingStartedAt = useRef<number>(0)
 
   function submit() {
     const trimmed = text.trim()
@@ -39,12 +43,52 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
     inputRef.current?.focus()
   }
 
-  function toggleRecording() {
+  async function toggleRecording() {
     if (recording) {
-      setRecording(false)
-      onVoiceMessage()
-    } else {
+      recorderRef.current?.stop()
+      return
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Voice recording unavailable', 'This browser does not support microphone recording.')
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const preferredType = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4']
+        .find((type) => MediaRecorder.isTypeSupported(type))
+      const recorder = preferredType
+        ? new MediaRecorder(stream, { mimeType: preferredType })
+        : new MediaRecorder(stream)
+      audioChunksRef.current = []
+      recordingStartedAt.current = Date.now()
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        const mimeType = recorder.mimeType || 'audio/webm'
+        const blob = new Blob(audioChunksRef.current, { type: mimeType })
+        audioChunksRef.current = []
+        setRecording(false)
+        if (blob.size === 0) {
+          showToast('No audio captured', 'Try recording your voice again.')
+          return
+        }
+        const extension = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : 'webm'
+        onVoiceMessage(new File([blob], `voice-message-${Date.now()}.${extension}`, { type: mimeType }))
+      }
+      recorder.onerror = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        setRecording(false)
+        showToast('Recording failed', 'Please check microphone permission and try again.')
+      }
+      recorderRef.current = recorder
+      recorder.start()
       setRecording(true)
+    } catch {
+      showToast('Microphone permission needed', 'Allow microphone access to record a voice message.')
     }
   }
 
@@ -60,7 +104,7 @@ export function Composer({ placeholder = 'Type a message...', onSend, onVoiceMes
         <div className="mb-2 flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/[0.06] px-4 py-2 animate-fade-in">
           <span className="flex h-2 w-2 animate-pulse-soft rounded-full bg-accent" aria-hidden />
           <p className="flex-1 text-xs text-ink-secondary">
-            Recording demo voice message… <span className="text-ink-muted">(no audio is captured)</span>
+            Recording voice message… <span className="text-ink-muted">Your audio is not sent until you stop.</span>
           </p>
           <IconButton
             label="Stop recording"
