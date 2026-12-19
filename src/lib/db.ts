@@ -518,38 +518,27 @@ export async function ensureDirectConversation(
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
   try {
-    // Pin the exact, verified session token onto PostgREST before the write.
-    // This prevents a stale/default REST Authorization header from evaluating
-    // the INSERT under a different auth.uid() than the user we just verified.
-    const { data: sessionData, error: sessionError } = await supabase!.auth.getSession()
-    const session = sessionData.session
-    if (sessionError || !session?.access_token || !session.user?.id) {
-      return fail('Your session has expired. Please sign in again.')
-    }
+    // Resolve the actor from the active Supabase session instead of trusting
+    // a potentially stale UI/profile id.
+    const { data: authData, error: authError } = await supabase!.auth.getUser()
+    const actorId = authData.user?.id
+    if (authError || !actorId) return fail('Your session has expired. Please sign in again.')
+    if (actorId === otherId) return fail('You cannot start a conversation with yourself.')
 
-    const { data: authData, error: authError } = await supabase!.auth.getUser(session.access_token)
-    const authenticatedUserId = authData.user?.id
-    if (authError || !authenticatedUserId || authenticatedUserId !== session.user.id) {
-      return fail('Your sign-in session could not be verified. Please sign in again.')
-    }
-    if (authenticatedUserId === otherId) return fail('You cannot start a conversation with yourself.')
-
-    // Supabase JS exposes the PostgREST client so the same token used above is
-    // explicitly applied to the INSERT and its RLS check (auth.uid()).
-    supabase!.rest.auth(session.access_token)
-
-    const actorId = authenticatedUserId
     const existing = await findDirectConversation(actorId, otherId)
     if (!existing.ok) return existing
     if (existing.data) return ok(existing.data)
 
-    const { data: conv, error } = await supabase!
+    // Do not use INSERT ... SELECT/RETURNING here. The conversations SELECT
+    // policy only exposes rows to members, but the creator is not a member
+    // until the next insert. Returning the row therefore fails RLS even when
+    // the INSERT WITH CHECK itself is valid. Generate the id client-side and
+    // perform a plain INSERT, then add the creator and recipient as members.
+    const conversationId = crypto.randomUUID()
+    const { error } = await supabase!
       .from('conversations')
-      .insert({ kind: 'direct', created_by: actorId })
-      .select('id')
-      .single()
+      .insert({ id: conversationId, kind: 'direct', created_by: actorId })
     if (error) return fail(error.message)
-    const conversationId = conv.id as string
     const { error: memberError } = await supabase!.from('conversation_members').insert([
       { conversation_id: conversationId, user_id: actorId, role: 'owner' },
       { conversation_id: conversationId, user_id: otherId, role: 'member' },
@@ -570,13 +559,13 @@ export async function createGroupConversation(
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
   try {
-    const { data: conv, error } = await supabase!
+    // Avoid RETURNING the new conversation before its owner membership
+    // exists; the SELECT policy intentionally allows members only.
+    const conversationId = crypto.randomUUID()
+    const { error } = await supabase!
       .from('conversations')
-      .insert({ kind: 'group', title, created_by: meId })
-      .select('id')
-      .single()
+      .insert({ id: conversationId, kind: 'group', title, created_by: meId })
     if (error) return fail(error.message)
-    const conversationId = conv.id as string
     const { error: groupError } = await supabase!
       .from('groups')
       .insert({ conversation_id: conversationId, description: description || null })
