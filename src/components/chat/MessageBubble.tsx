@@ -114,6 +114,21 @@ export function MessageBubble({ message, isMine, senderName, isGroup, autoTransl
 function VoiceContent({ message, isMine }: { message: ChatMessage; isMine: boolean }) {
   const [playing, setPlaying] = useState(false)
 
+  if (message.mediaUrl) {
+    return (
+      <div className="min-w-[220px] max-w-[min(70vw,360px)] py-1">
+        <audio
+          controls
+          preload="metadata"
+          src={message.mediaUrl}
+          aria-label="Voice message"
+          className="h-9 w-full"
+        />
+        <p className="mt-1 text-[10px] text-ink-muted">{message.mediaName ?? 'Voice message'}</p>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-center gap-2.5 py-0.5">
       <button
