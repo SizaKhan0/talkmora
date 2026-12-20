@@ -139,7 +139,7 @@ async function makeUser(tag) {
   const password = `Rls${tag}Pass2026!x`
   let signup, signupBody
   let firstAttempt = true
-  const deadline = Date.now() + 70 * 60_000
+  const deadline = Date.now() + 45 * 60_000
   for (;;) {
     signup = await fetchT(`${URL}/auth/v1/signup`, {
       method: 'POST',
@@ -153,8 +153,8 @@ async function makeUser(tag) {
     }
     firstAttempt = false
     if (signup.status !== 429 || Date.now() > deadline) break
-    console.log(`[${tag}] email send-rate limited — waiting 5 min for the window to reset…`)
-    await sleep(5 * 60_000)
+    console.log(`[${tag}] email send-rate limited — retrying in 2 min…`)
+    await sleep(2 * 60_000)
   }
   if (!signup.ok && signup.status !== 422) throw new Error(`signup failed for ${tag}`)
 
