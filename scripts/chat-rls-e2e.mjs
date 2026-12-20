@@ -53,17 +53,17 @@ function log(label, res, body) {
 
 /* ── temp inbox (mail.tm) ─────────────────────────────────────────────── */
 async function createInbox(tag) {
-  const domains = await (await fetch('https://api.mail.tm/domains')).json()
+  const domains = await (await fetchT('https://api.mail.tm/domains')).json()
   const domain = (domains['hydra:member'] || domains)[0].domain
   const address = `rls-${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@${domain}`
   const pw = `Box-${Date.now().toString(36)}`
-  await fetch('https://api.mail.tm/accounts', {
+  await fetchT('https://api.mail.tm/accounts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ address, password: pw }),
   })
   const tok = await (
-    await fetch('https://api.mail.tm/token', {
+    await fetchT('https://api.mail.tm/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ address, password: pw }),
@@ -75,12 +75,12 @@ async function createInbox(tag) {
       const deadline = Date.now() + timeoutMs
       while (Date.now() < deadline) {
         const list = await (
-          await fetch('https://api.mail.tm/messages', { headers: { Authorization: `Bearer ${tok.token}` } })
+          await fetchT('https://api.mail.tm/messages', { headers: { Authorization: `Bearer ${tok.token}` } })
         ).json()
         const hit = (list['hydra:member'] || []).find((m) => match(m.subject || '', m.intro || ''))
         if (hit) {
           const full = await (
-            await fetch(`https://api.mail.tm/messages/${hit.id}`, { headers: { Authorization: `Bearer ${tok.token}` } })
+            await fetchT(`https://api.mail.tm/messages/${hit.id}`, { headers: { Authorization: `Bearer ${tok.token}` } })
           ).json()
           return `${full.text || ''}\n${(full.html || []).join('\n')}`
         }
@@ -99,7 +99,7 @@ function extractLink(body, needle) {
 
 /* ── anonymous sign-in (no email needed — escapes the send-rate limit) ── */
 async function makeAnonUser(tag) {
-  const res = await fetch(`${URL}/auth/v1/token?grant_type=anonymous`, {
+  const res = await fetchT(`${URL}/auth/v1/token?grant_type=anonymous`, {
     method: 'POST',
     headers: authHeaders(null),
     body: JSON.stringify({}),
@@ -135,7 +135,7 @@ async function makeUser(tag) {
   let firstAttempt = true
   const deadline = Date.now() + 70 * 60_000
   for (;;) {
-    signup = await fetch(`${URL}/auth/v1/signup`, {
+    signup = await fetchT(`${URL}/auth/v1/signup`, {
       method: 'POST',
       headers: authHeaders(null),
       body: JSON.stringify({ email, password, data: { display_name: `RLS ${tag}` } }),
@@ -152,7 +152,7 @@ async function makeUser(tag) {
   }
   if (!signup.ok && signup.status !== 422) throw new Error(`signup failed for ${tag}`)
 
-  let login = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
+  let login = await fetchT(`${URL}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: authHeaders(null),
     body: JSON.stringify({ email, password }),
@@ -162,9 +162,9 @@ async function makeUser(tag) {
     if (!mail) throw new Error(`[${tag}] no confirmation email`)
     const link = extractLink(mail, '/auth/v1/verify')
     if (!link) throw new Error(`[${tag}] no verify link in email`)
-    await fetch(link, { redirect: 'manual' })
+    await fetchT(link, { redirect: 'manual' })
     await sleep(1500)
-    login = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
+    login = await fetchT(`${URL}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: authHeaders(null),
       body: JSON.stringify({ email, password }),
@@ -178,7 +178,7 @@ async function makeUser(tag) {
 
 /* ── the exact frontend request (ensureDirectConversation v1) ────────── */
 async function frontendCreateConversation(jwt, createdBy) {
-  const res = await fetch(`${URL}/rest/v1/conversations?select=id`, {
+  const res = await fetchT(`${URL}/rest/v1/conversations?select=id`, {
     method: 'POST',
     headers: authHeaders(jwt, { Prefer: 'return=representation' }),
     body: JSON.stringify({ kind: 'direct', created_by: createdBy }),
@@ -190,15 +190,15 @@ async function frontendCreateConversation(jwt, createdBy) {
 async function probe() {
   console.log('\n════ PROBE — exact failing operation (mirrors src/lib/db.ts) ════')
 
-  const settings = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: ANON } })
+  const settings = await fetchT(`${URL}/auth/v1/settings`, { headers: { apikey: ANON } })
   log('P0 auth settings (public endpoint — provider/autoconfirm config)', settings, await settings.text())
 
-  const openapi = await fetch(`${URL}/rest/v1/`, {
+  const openapi = await fetchT(`${URL}/rest/v1/`, {
     headers: { apikey: ANON, Accept: 'application/openapi+json' },
   })
   console.log(`  P0b rest openapi as anon: HTTP ${openapi.status}`)
 
-  const anon = await fetch(`${URL}/rest/v1/conversations?select=id&limit=1`, { headers: authHeaders(null) })
+  const anon = await fetchT(`${URL}/rest/v1/conversations?select=id&limit=1`, { headers: authHeaders(null) })
   log('P1 anon select conversations', anon, await anon.text())
 
   const a = await makeUserResilient('a')
@@ -209,14 +209,14 @@ async function probe() {
   const p2 = await frontendCreateConversation(a.jwt, a.id)
   log('P2 frontend request (POST ?select=id, return=representation, created_by=self)', p2.res, p2.body)
 
-  const p3 = await fetch(`${URL}/rest/v1/conversations`, {
+  const p3 = await fetchT(`${URL}/rest/v1/conversations`, {
     method: 'POST',
     headers: authHeaders(a.jwt, { Prefer: 'return=minimal' }),
     body: JSON.stringify({ kind: 'direct', created_by: a.id }),
   })
   log('P3 differential (NO ?select, return=minimal, same body)', p3.res, await p3.text())
 
-  const p4 = await fetch(`${URL}/rest/v1/conversations`, {
+  const p4 = await fetchT(`${URL}/rest/v1/conversations`, {
     method: 'POST',
     headers: authHeaders(a.jwt, { Prefer: 'return=minimal' }),
     body: JSON.stringify({ kind: 'direct', created_by: b.id }),
@@ -236,7 +236,7 @@ function record(n, name, pass, detail = '') {
 }
 
 async function rpc(jwt, fn, args) {
-  const res = await fetch(`${URL}/rest/v1/rpc/${fn}`, {
+  const res = await fetchT(`${URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: authHeaders(jwt),
     body: JSON.stringify(args),
@@ -262,7 +262,7 @@ async function regression() {
 
   // 2 — recipient is added as a member
   if (directId) {
-    const members = await fetch(`${URL}/rest/v1/conversation_members?select=user_id,role&conversation_id=eq.${directId}`, {
+    const members = await fetchT(`${URL}/rest/v1/conversation_members?select=user_id,role&conversation_id=eq.${directId}`, {
       headers: authHeaders(a.jwt),
     })
     const rows = await members.json()
@@ -272,7 +272,7 @@ async function regression() {
 
   // 3 — creator can read the conversation after membership
   if (directId) {
-    const read = await fetch(`${URL}/rest/v1/conversations?id=eq.${directId}&select=id`, { headers: authHeaders(a.jwt) })
+    const read = await fetchT(`${URL}/rest/v1/conversations?id=eq.${directId}&select=id`, { headers: authHeaders(a.jwt) })
     const rows = await read.json()
     record(3, 'Creator can read the conversation', read.ok && Array.isArray(rows) && rows.length === 1, `HTTP ${read.status}`)
   } else record(3, 'Creator can read the conversation', false, 'no conversation')
@@ -287,7 +287,7 @@ async function regression() {
 
   // 5 — group owner and members added correctly
   if (groupId) {
-    const members = await fetch(`${URL}/rest/v1/conversation_members?select=user_id,role&conversation_id=eq.${groupId}`, {
+    const members = await fetchT(`${URL}/rest/v1/conversation_members?select=user_id,role&conversation_id=eq.${groupId}`, {
       headers: authHeaders(a.jwt),
     })
     const rows = await members.json()
@@ -297,7 +297,7 @@ async function regression() {
   } else record(5, 'Group owner + members added', false, 'no group')
 
   // 6 — unauthenticated users cannot create conversations
-  r = await fetch(`${URL}/rest/v1/conversations`, {
+  r = await fetchT(`${URL}/rest/v1/conversations`, {
     method: 'POST',
     headers: authHeaders(null, { Prefer: 'return=minimal' }),
     body: JSON.stringify({ kind: 'direct', created_by: a.id }),
@@ -305,7 +305,7 @@ async function regression() {
   record(6, 'Unauthenticated create rejected', !r.ok, `HTTP ${r.status}`)
 
   // 7 — cannot impersonate another user via created_by
-  r = await fetch(`${URL}/rest/v1/conversations`, {
+  r = await fetchT(`${URL}/rest/v1/conversations`, {
     method: 'POST',
     headers: authHeaders(a.jwt, { Prefer: 'return=minimal' }),
     body: JSON.stringify({ kind: 'direct', created_by: b.id }),
@@ -316,10 +316,10 @@ async function regression() {
   let ok8 = true
   let d8 = ''
   if (directId) {
-    const read = await fetch(`${URL}/rest/v1/conversations?id=eq.${directId}&select=id`, { headers: authHeaders(b.jwt) })
+    const read = await fetchT(`${URL}/rest/v1/conversations?id=eq.${directId}&select=id`, { headers: authHeaders(b.jwt) })
     const rows = await read.json().catch(() => [])
     const invisible = !(read.ok && Array.isArray(rows) && rows.length > 0)
-    const add = await fetch(`${URL}/rest/v1/conversation_members`, {
+    const add = await fetchT(`${URL}/rest/v1/conversation_members`, {
       method: 'POST',
       headers: authHeaders(b.jwt, { Prefer: 'return=minimal' }),
       body: JSON.stringify({ conversation_id: directId, user_id: b.id, role: 'owner' }),
@@ -341,10 +341,10 @@ async function regression() {
   } else record(9, 'Duplicate direct chat returns same conversation', false, 'no conversation')
 
   // 10 — failed membership creation leaves no orphaned conversation
-  const before = await fetch(`${URL}/rest/v1/conversations?select=id`, { headers: authHeaders(a.jwt) })
+  const before = await fetchT(`${URL}/rest/v1/conversations?select=id`, { headers: authHeaders(a.jwt) })
   const beforeRows = await before.json().catch(() => [])
   const bad = await rpc(a.jwt, 'create_direct_conversation', { other_id: '00000000-0000-4000-8000-000000000000' })
-  const after = await fetch(`${URL}/rest/v1/conversations?select=id`, { headers: authHeaders(a.jwt) })
+  const after = await fetchT(`${URL}/rest/v1/conversations?select=id`, { headers: authHeaders(a.jwt) })
   const afterRows = await after.json().catch(() => [])
   record(10, 'Failed creation leaves no orphan conversation', !bad.res.ok && (beforeRows || []).length === (afterRows || []).length, `bad call HTTP ${bad.res.status}, count ${(beforeRows || []).length}→${(afterRows || []).length}`)
 
