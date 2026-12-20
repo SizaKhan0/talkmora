@@ -29,7 +29,9 @@ if (!URL || !ANON) {
 const redact = (t) => (t ? `${String(t).slice(0, 10)}…[REDACTED]` : '(none)')
 
 /** Mirror important lines into the Actions annotation channel (API-readable). */
+const summaryLines = []
 function notice(title, text) {
+  summaryLines.push(`${title}: ${text}`)
   const clean = String(text).replace(/\r?\n/g, ' | ').slice(0, 3000)
   console.log(`::notice title=${String(title).replace(/[:\r\n]/g, ' ')}::${clean}`)
 }
@@ -127,7 +129,7 @@ async function makeUser(tag) {
   const email = inbox.address
   const password = `Rls${tag}Pass2026!x`
   let signup, signupBody
-  const deadline = Date.now() + 55 * 60_000
+  const deadline = Date.now() + 70 * 60_000
   for (;;) {
     signup = await fetch(`${URL}/auth/v1/signup`, {
       method: 'POST',
@@ -350,5 +352,6 @@ try {
 } catch (err) {
   console.error('E2E crashed:', err.message)
   notice('E2E crashed', err.message)
+  flushSummary()
   process.exit(1)
 }
