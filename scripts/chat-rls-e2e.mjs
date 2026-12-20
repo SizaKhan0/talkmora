@@ -30,6 +30,7 @@ const redact = (t) => (t ? `${String(t).slice(0, 10)}…[REDACTED]` : '(none)')
 
 /** Mirror important lines into the Actions annotation channel (API-readable). */
 const summaryLines = []
+const probeResults = {}
 function notice(title, text) {
   summaryLines.push(`${title}: ${text}`)
   const clean = String(text).replace(/\r?\n/g, ' | ').slice(0, 3000)
@@ -45,7 +46,9 @@ function authHeaders(jwt, extra = {}) {
 function log(label, res, body) {
   const b = typeof body === 'string' ? body : JSON.stringify(body)
   console.log(`  ${label}: HTTP ${res.status} ${b.length > 400 ? b.slice(0, 400) + '…' : b}`)
-  notice(label, `HTTP ${res.status} ${b.slice(0, 500)}`)
+  const m = `HTTP ${res.status} ${b.slice(0, 300)}`
+  probeResults[label.slice(0, 12)] = m // kept for the end-of-run re-emit
+  notice(label, m)
 }
 
 /* ── temp inbox (mail.tm) ─────────────────────────────────────────────── */
@@ -129,6 +132,7 @@ async function makeUser(tag) {
   const email = inbox.address
   const password = `Rls${tag}Pass2026!x`
   let signup, signupBody
+  let firstAttempt = true
   const deadline = Date.now() + 70 * 60_000
   for (;;) {
     signup = await fetch(`${URL}/auth/v1/signup`, {
@@ -138,7 +142,10 @@ async function makeUser(tag) {
     })
     signupBody = await signup.json().catch(() => ({}))
     console.log(`[${tag}] signup: HTTP ${signup.status}${signupBody.error_description ? ` (${signupBody.error_description})` : ''}`)
-    notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${signupBody.error_description || ''}`.slice(0, 300))
+    if (firstAttempt || signup.status !== 429) {
+      notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${signupBody.error_description || ''}`.slice(0, 300))
+    }
+    firstAttempt = false
     if (signup.status !== 429 || Date.now() > deadline) break
     console.log(`[${tag}] email send-rate limited — waiting 5 min for the window to reset…`)
     await sleep(5 * 60_000)
