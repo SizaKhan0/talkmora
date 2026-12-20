@@ -18,6 +18,12 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const URL = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
+const TIMEOUT_MS = 30_000
+const fetchT = (url, opts = {}, retries = 1) =>
+  fetch(url, { ...opts, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch((err) => {
+    if (retries > 0) return fetchT(url, opts, retries - 1)
+    throw err
+  })
 const ANON = process.env.VITE_SUPABASE_ANON_KEY || ''
 const MODE = (process.argv[2] || 'all').toLowerCase()
 
