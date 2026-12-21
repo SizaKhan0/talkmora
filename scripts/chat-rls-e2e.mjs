@@ -59,7 +59,9 @@ async function call(method, path, jwt, body, prefer) {
 function log(label, res, body) {
   const b = typeof body === 'string' ? body : JSON.stringify(body)
   console.log(`  ${label}: HTTP ${res.status} ${b.length > 300 ? b.slice(0, 300) + '…' : b}`)
-  probeResults[label.slice(0, 14)] = `HTTP ${res.status} ${b.slice(0, 220)}`
+  const m = `HTTP ${res.status} ${b.slice(0, 220)}`
+  probeResults[label.slice(0, 14)] = m
+  notice(label, m)
 }
 
 /* ── mail.tm accounts ─────────────────────────────────────────────────── */
@@ -117,7 +119,7 @@ async function makeUser(tag) {
     signupBody = await signup.json().catch(() => ({}))
     console.log(`[${tag}] signup: HTTP ${signup.status}${signupBody.error_description ? ` (${signupBody.error_description})` : ''}`)
     if (firstAttempt || signup.status !== 429) {
-      notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${redact(signupBody.error_description || '')}`.slice(0, 300))
+      notice(`signup-${tag}`, `HTTP ${signup.status} ${redact(JSON.stringify(signupBody).slice(0, 220))}`)
     }
     firstAttempt = false
     if (signup.status !== 429 || Date.now() > deadline) break
@@ -152,6 +154,9 @@ async function makeUser(tag) {
 
 async function main() {
   console.log(`TalkMora chat-RLS suite — mode=${mode}`)
+  const keySrc = process.env.SUPABASE_ANON_KEY ? 'env' : 'builtin'
+  const keyKind = ANON.startsWith('sb_secret_') ? 'SECRET(!)' : ANON.startsWith('sb_publishable_') ? 'publishable' : 'legacy-anon'
+  notice('key source', `${keySrc} ${keyKind} ${ANON.slice(0, 12)}…`)
   setTimeout(() => {
     notice('WATCHDOG', 'script exceeded 55 minutes — exiting for a fresh retry')
     flushSummary()
