@@ -13,7 +13,14 @@
  * Privacy: JWTs/emails are redacted in every log line; nothing secret is printed.
  */
 const URL = process.env.SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co'
-const ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK'
+const KEY_CANDIDATES = [
+  process.env.SUPABASE_ANON_KEY,
+  process.env.VITE_SUPABASE_ANON_KEY,
+  // keys seen in repo workflows (newest first); the suite auto-detects a live one
+  'sb_publishable_O0cniyAlSmE3Ejn8hhTD7Q_K3nYz7wQ',
+  'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK',
+].filter(Boolean)
+let ANON = KEY_CANDIDATES[0]
 const mode = (process.argv[2] || process.env.RLS_MODE || 'probe').toLowerCase()
 
 const summaryLines = []
@@ -154,9 +161,13 @@ async function makeUser(tag) {
 
 async function main() {
   console.log(`TalkMora chat-RLS suite — mode=${mode}`)
-  const keySrc = process.env.SUPABASE_ANON_KEY ? 'env' : 'builtin'
+  // Auto-detect a working publishable key (keys get rotated).
+  for (const cand of KEY_CANDIDATES) {
+    const r = await fetchT(`${URL}/auth/v1/settings`, { headers: { apikey: cand } })
+    if (r.ok) { ANON = cand; break }
+  }
   const keyKind = ANON.startsWith('sb_secret_') ? 'SECRET(!)' : ANON.startsWith('sb_publishable_') ? 'publishable' : 'legacy-anon'
-  notice('key source', `${keySrc} ${keyKind} ${ANON.slice(0, 12)}…`)
+  notice('key source', `${keyKind} ${ANON.slice(0, 12)}… (candidates: ${KEY_CANDIDATES.length})`)
   setTimeout(() => {
     notice('WATCHDOG', 'script exceeded 55 minutes — exiting for a fresh retry')
     flushSummary()
