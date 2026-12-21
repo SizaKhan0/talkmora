@@ -424,7 +424,23 @@ export async function findDirectConversation(
   }
 }
 
-/** Open (or create) a direct conversation with another user. */
+/** Map RPC error codes to friendly, non-leaky messages. */
+function chatCreationError(message: string): string {
+  if (message.includes('not_authenticated')) return 'Your session has expired. Please sign in again.'
+  if (message.includes('invalid_recipient')) return 'You cannot start a conversation with yourself.'
+  if (message.includes('recipient_not_found')) return 'That user could not be found.'
+  if (message.includes('title_required')) return 'Give the group a name.'
+  if (message.includes('member_not_found')) return 'One of the selected members could not be found.'
+  return message
+}
+
+/** Open (or create) a direct conversation with another user.
+ *
+ *  Runs the atomic `create_direct_conversation` RPC (SECURITY DEFINER, one
+ *  transaction): the server derives the creator from auth.uid(), rejects
+ *  self-chat and unknown recipients, serializes concurrent creation per user
+ *  pair (no duplicate direct chats) and never returns rows through the
+ *  membership SELECT policy before membership exists. */
 export async function ensureDirectConversation(
   _meId: string,
   otherId: string,
@@ -437,29 +453,22 @@ export async function ensureDirectConversation(
     if (authError || !actorId) return fail('Your session has expired. Please sign in again.')
     if (actorId === otherId) return fail('You cannot start a conversation with yourself.')
 
-    const existing = await findDirectConversation(actorId, otherId)
-    if (!existing.ok) return existing
-    if (existing.data) return ok(existing.data)
-
-    // Avoid INSERT ... RETURNING: the creator is not a member until the next
-    // statement, so the conversations SELECT policy correctly hides the row.
-    const conversationId = crypto.randomUUID()
-    const { error } = await supabase!
-      .from('conversations')
-      .insert({ id: conversationId, kind: 'direct', created_by: actorId })
-    if (error) return fail(error.message)
-    const { error: memberError } = await supabase!.from('conversation_members').insert([
-      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
-      { conversation_id: conversationId, user_id: otherId, role: 'member' },
-    ])
-    if (memberError) return fail(memberError.message)
-    return ok(conversationId)
+    const { data, error } = await supabase!.rpc('create_direct_conversation', {
+      p_other: otherId,
+    })
+    if (error) return fail(chatCreationError(error.message))
+    return ok(data as string)
   } catch (error) {
     return fail(error instanceof Error ? error.message : 'Unexpected error')
   }
 }
 
-/** Create a group conversation with the given member ids (owner = meId). */
+/** Create a group conversation with the given member ids (owner = meId).
+ *
+ *  Runs the atomic `create_group_conversation` RPC (SECURITY DEFINER, one
+ *  transaction) with the same guarantees as direct creation: server-side
+ *  identity, validated/de-duplicated members, duplicate-safe membership and
+ *  rollback of every row if any step fails. */
 export async function createGroupConversation(
   _meId: string,
   title: string,
@@ -467,28 +476,19 @@ export async function createGroupConversation(
   memberIds: string[],
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
+  if (!title.trim()) return fail('Give the group a name.')
   try {
     const { data: authData, error: authError } = await supabase!.auth.getUser()
     const actorId = authData.user?.id
     if (authError || !actorId) return fail('Your session has expired. Please sign in again.')
 
-    // Insert without RETURNING; membership grants subsequent SELECT access.
-    const conversationId = crypto.randomUUID()
-    const { error } = await supabase!
-      .from('conversations')
-      .insert({ id: conversationId, kind: 'group', title, created_by: actorId })
-    if (error) return fail(error.message)
-    const { error: groupError } = await supabase!
-      .from('groups')
-      .insert({ conversation_id: conversationId, description: description || null })
-    if (groupError) return fail(groupError.message)
-    const rows = [
-      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
-      ...memberIds.filter((userId) => userId !== actorId).map((userId) => ({ conversation_id: conversationId, user_id: userId, role: 'member' })),
-    ]
-    const { error: memberError } = await supabase!.from('conversation_members').insert(rows)
-    if (memberError) return fail(memberError.message)
-    return ok(conversationId)
+    const { data, error } = await supabase!.rpc('create_group_conversation', {
+      p_title: title,
+      p_description: description,
+      p_members: memberIds.filter((userId) => userId !== actorId),
+    })
+    if (error) return fail(chatCreationError(error.message))
+    return ok(data as string)
   } catch (error) {
     return fail(error instanceof Error ? error.message : 'Unexpected error')
   }
