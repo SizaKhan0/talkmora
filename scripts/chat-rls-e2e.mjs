@@ -372,6 +372,21 @@ async function regression() {
     record('11', 'Group validation (empty name / unknown member rejected)', r1.status >= 400 && r2.status >= 400, `${r1.status} ${r2.status}`)
   }
 
+  // 13 — message send/read between two real accounts ("delivery").
+  if (directId) {
+    const msgId = crypto.randomUUID()
+    const send = await call('POST', '/messages', a.jwt, {
+      id: msgId,
+      conversation_id: directId,
+      sender_id: a.id,
+      message_type: 'text',
+      body: 'hello from the RLS suite',
+    }, 'return=minimal')
+    const read = await call('GET', `/messages?id=eq.${msgId}&select=id,body`, b.jwt)
+    const readBody = await read.text()
+    record('13', 'Two-account message send/read (A sends, B reads)', send.ok && read.ok && readBody.includes('hello from the RLS suite'), `send=${send.status} read=${read.status}`)
+  } else record('13', 'Two-account message send/read (A sends, B reads)', false, 'no conversation')
+
   // Row-count preservation (creation adds only the expected rows; nothing lost).
   {
     const now = {
