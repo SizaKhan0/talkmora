@@ -1,93 +1,93 @@
 #!/usr/bin/env node
 /**
- * TalkMora — chat creation RLS end-to-end probe & regression suite.
+ * TalkMora — chat creation RLS probe & regression suite.
  *
- * Runs on a GitHub Actions runner (reaches Supabase like a real browser).
- * It reproduces the EXACT PostgREST requests the frontend sends (including the
- * `?select=id` + `Prefer: return=representation` round-trip used by
- * `ensureDirectConversation`), captures the failing operation verbatim, then
- * runs the 10 regression cases for conversation creation.
- *
+ * Runs against the LIVE Supabase project with real (email-verified) accounts.
  * Modes:
- *   node scripts/chat-rls-e2e.mjs probe       # root-cause diagnostics (always exits 0)
- *   node scripts/chat-rls-e2e.mjs regression  # 10 cases; exits 1 on failure
+ *   probe      — root-cause diagnostics + live verification of the shipped
+ *                client-side creation flow (accounts: A only; B optional).
+ *   regression — the 10+ required cases against the atomic RPC contract
+ *                (accounts: A, B, C). Requires migration 20261221000000.
+ *   all        — probe then regression.
  *
- * No service-role keys. All tokens are redacted in output.
+ * Privacy: JWTs/emails are redacted in every log line; nothing secret is printed.
  */
+const URL = process.env.SUPABASE_URL || 'https://rnylwhiuemuwimljgeoi.supabase.co'
+const ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_e40MU0Mt0I62XwF2GyK3xA_8lUc3axjK'
+const mode = (process.argv[2] || process.env.RLS_MODE || 'probe').toLowerCase()
 
-import { setTimeout as sleep } from 'node:timers/promises'
+const summaryLines = []
+const probeResults = {}
+const results = []
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const URL = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
+function notice(title, text) {
+  summaryLines.push(`${title}: ${text}`)
+  console.log(`::notice title=${String(title).replace(/[:\r\n]/g, ' ')}::${String(text).replace(/[\r\n]/g, ' | ').slice(0, 3000)}`)
+}
+function flushSummary() {
+  console.log(`::error title=RESULTS::${summaryLines.slice(-45).join(' || ')}`.slice(0, 5000))
+}
+function redact(t) {
+  return String(t ?? '')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '(email)')
+    .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '(jwt)')
+}
+function record(n, name, pass, detail = '') {
+  results.push({ n, name, pass })
+  console.log(`  ${pass ? 'PASS' : 'FAIL'}  ${n}. ${name}${detail ? ` — ${detail}` : ''}`)
+  notice(`R${n} ${pass ? 'PASS' : 'FAIL'}`, `${name} — ${redact(detail)}`)
+}
+
 const TIMEOUT_MS = 30_000
 const fetchT = (url, opts = {}, retries = 1) =>
   fetch(url, { ...opts, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch((err) => {
     if (retries > 0) return fetchT(url, opts, retries - 1)
     throw err
   })
-const ANON = process.env.VITE_SUPABASE_ANON_KEY || ''
-const MODE = (process.argv[2] || 'all').toLowerCase()
 
-if (!URL || !ANON) {
-  console.error('Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY')
-  process.exit(2)
+function authHeaders(jwt) {
+  return { apikey: ANON, 'Content-Type': 'application/json', ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}) }
 }
-
-const redact = (t) => (t ? `${String(t).slice(0, 10)}…[REDACTED]` : '(none)')
-
-/** Mirror important lines into the Actions annotation channel (API-readable). */
-const summaryLines = []
-const probeResults = {}
-function notice(title, text) {
-  summaryLines.push(`${title}: ${text}`)
-  const clean = String(text).replace(/\r?\n/g, ' | ').slice(0, 3000)
-  console.log(`::notice title=${String(title).replace(/[:\r\n]/g, ' ')}::${clean}`)
+async function call(method, path, jwt, body, prefer) {
+  return fetchT(`${URL}/rest/v1${path}`, {
+    method,
+    headers: { ...authHeaders(jwt), ...(prefer ? { Prefer: prefer } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
 }
-
-function authHeaders(jwt, extra = {}) {
-  const h = { apikey: ANON, 'Content-Type': 'application/json', ...extra }
-  if (jwt) h.Authorization = `Bearer ${jwt}`
-  return h
-}
-
 function log(label, res, body) {
   const b = typeof body === 'string' ? body : JSON.stringify(body)
-  console.log(`  ${label}: HTTP ${res.status} ${b.length > 400 ? b.slice(0, 400) + '…' : b}`)
-  const m = `HTTP ${res.status} ${b.slice(0, 300)}`
-  probeResults[label.slice(0, 12)] = m // kept for the end-of-run re-emit
-  notice(label, m)
+  console.log(`  ${label}: HTTP ${res.status} ${b.length > 300 ? b.slice(0, 300) + '…' : b}`)
+  probeResults[label.slice(0, 14)] = `HTTP ${res.status} ${b.slice(0, 220)}`
 }
 
-/* ── temp inbox (mail.tm) ─────────────────────────────────────────────── */
+/* ── mail.tm accounts ─────────────────────────────────────────────────── */
 async function createInbox(tag) {
   const domains = await (await fetchT('https://api.mail.tm/domains')).json()
-  const domain = (domains['hydra:member'] || domains)[0].domain
-  const address = `rls-${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@${domain}`
-  const pw = `Box-${Date.now().toString(36)}`
-  await fetchT('https://api.mail.tm/accounts', {
+  const domain = domains['hydra:member'][0].domain
+  const pw = `Rls${tag}Pass2026!x`
+  const address = `talkmora-${tag}-${Math.random().toString(36).slice(2, 10)}@${domain}`
+  const created = await fetchT('https://api.mail.tm/accounts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ address, password: pw }),
   })
-  const tok = await (
-    await fetchT('https://api.mail.tm/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ address, password: pw }),
-    })
-  ).json()
+  if (!created.ok) throw new Error(`[${tag}] mail.tm account failed: HTTP ${created.status}`)
+  const tok = await (await fetchT('https://api.mail.tm/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ address, password: pw }),
+  })).json()
   return {
     address,
     async waitFor(match, timeoutMs = 180_000) {
       const deadline = Date.now() + timeoutMs
       while (Date.now() < deadline) {
-        const list = await (
-          await fetchT('https://api.mail.tm/messages', { headers: { Authorization: `Bearer ${tok.token}` } })
-        ).json()
+        const list = await (await fetchT('https://api.mail.tm/messages', { headers: { Authorization: `Bearer ${tok.token}` } }, 0)).json()
         const hit = (list['hydra:member'] || []).find((m) => match(m.subject || '', m.intro || ''))
         if (hit) {
-          const full = await (
-            await fetchT(`https://api.mail.tm/messages/${hit.id}`, { headers: { Authorization: `Bearer ${tok.token}` } })
-          ).json()
+          const full = await (await fetchT(`https://api.mail.tm/messages/${hit.id}`, { headers: { Authorization: `Bearer ${tok.token}` } }, 0)).json()
           return `${full.text || ''}\n${(full.html || []).join('\n')}`
         }
         await sleep(5000)
@@ -96,49 +96,17 @@ async function createInbox(tag) {
     },
   }
 }
-
 function extractLink(body, needle) {
-  const decoded = body.replace(/&amp;/g, '&')
-  const m = decoded.match(new RegExp(`https?:\\/\\/[^\\s"'<>\\\\]+${needle}[^\\s"'<>\\\\]*`))
-  return m ? m[0] : null
+  const m = body.match(new RegExp(`https?://[^\\s"'<>]+${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\s"'<>]*`))
+  return m ? m[0].replace(/&amp;/g, '&') : null
 }
 
-/* ── anonymous sign-in (no email needed — escapes the send-rate limit) ── */
-async function makeAnonUser(tag) {
-  const res = await fetchT(`${URL}/auth/v1/token?grant_type=anonymous`, {
-    method: 'POST',
-    headers: authHeaders(null),
-    body: JSON.stringify({}),
-  })
-  const session = await res.json().catch(() => ({}))
-  if (!res.ok || !session.access_token) {
-    throw new Error(`[${tag}] anonymous sign-in failed: HTTP ${res.status} ${session.error_description || session.msg || ''}`)
-  }
-  notice(`user-${tag}`, `anonymous uid=${session.user.id}`)
-  return { id: session.user.id, email: '(anonymous)', jwt: session.access_token }
-}
-
-/** Real signup when possible; anonymous sign-in fallback when the mailbox
- *  send-rate limit blocks new confirmation emails. */
-async function makeUserResilient(tag) {
-  try {
-    return await makeUser(tag)
-  } catch (err) {
-    if (String(err.message).includes('signup failed')) {
-      notice(`user-${tag}`, `real signup blocked (${err.message}); falling back to anonymous sign-in`)
-      return await makeAnonUser(tag)
-    }
-    throw err
-  }
-}
-
-/* ── account setup: signup → confirm → password login ────────────────── */
+/* ── account setup: signup → confirm → password login ─────────────────── */
 async function makeUser(tag) {
   const inbox = await createInbox(tag)
   const email = inbox.address
   const password = `Rls${tag}Pass2026!x`
-  let signup, signupBody
-  let firstAttempt = true
+  let signup, signupBody, firstAttempt = true
   const deadline = Date.now() + 45 * 60_000
   for (;;) {
     signup = await fetchT(`${URL}/auth/v1/signup`, {
@@ -149,7 +117,7 @@ async function makeUser(tag) {
     signupBody = await signup.json().catch(() => ({}))
     console.log(`[${tag}] signup: HTTP ${signup.status}${signupBody.error_description ? ` (${signupBody.error_description})` : ''}`)
     if (firstAttempt || signup.status !== 429) {
-      notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${signupBody.error_description || ''}`.slice(0, 300))
+      notice(`signup-${tag}`, `HTTP ${signup.status} ${signupBody.error_code || ''} ${redact(signupBody.error_description || '')}`.slice(0, 300))
     }
     firstAttempt = false
     if (signup.status !== 429 || Date.now() > deadline) break
@@ -177,194 +145,236 @@ async function makeUser(tag) {
     })
   }
   const session = await login.json().catch(() => ({}))
-  if (!login.ok || !session.access_token) throw new Error(`[${tag}] login failed: HTTP ${login.status} ${session.error_description || ''}`)
-  console.log(`[${tag}] authenticated, jwt=${redact(session.access_token)}`)
+  if (!login.ok || !session.access_token) throw new Error(`[${tag}] login failed: HTTP ${login.status}`)
+  notice(`user-${tag}`, `ready uid=${session.user.id}`)
   return { id: session.user.id, email, jwt: session.access_token }
 }
 
-/* ── the exact frontend request (ensureDirectConversation v1) ────────── */
-async function frontendCreateConversation(jwt, createdBy) {
-  const res = await fetchT(`${URL}/rest/v1/conversations?select=id`, {
-    method: 'POST',
-    headers: authHeaders(jwt, { Prefer: 'return=representation' }),
-    body: JSON.stringify({ kind: 'direct', created_by: createdBy }),
-  })
-  const body = await res.text()
-  return { res, body }
+async function main() {
+  console.log(`TalkMora chat-RLS suite — mode=${mode}`)
+  setTimeout(() => {
+    notice('WATCHDOG', 'script exceeded 55 minutes — exiting for a fresh retry')
+    flushSummary()
+    process.exit(3)
+  }, 55 * 60_000).unref?.()
+
+  if (mode === 'probe' || mode === 'all') await probe()
+  if (mode === 'regression' || mode === 'all') await regression()
+
+  const failed = results.filter((r) => !r.pass)
+  if (results.length) console.log(`\n${results.length - failed.length}/${results.length} regression cases passed`)
+  flushSummary()
+  process.exit(failed.length ? 1 : 0)
 }
 
+/* ═══ PROBE — diagnostics + live verification of the shipped fix ══════ */
 async function probe() {
-  console.log('\n════ PROBE — exact failing operation (mirrors src/lib/db.ts) ════')
+  console.log('\n════ PROBE ════')
 
   const settings = await fetchT(`${URL}/auth/v1/settings`, { headers: { apikey: ANON } })
-  log('P0 auth settings (public endpoint — provider/autoconfirm config)', settings, await settings.text())
+  log('P0 auth settings', settings, await settings.text())
 
-  const openapi = await fetchT(`${URL}/rest/v1/`, {
-    headers: { apikey: ANON, Accept: 'application/openapi+json' },
-  })
-  console.log(`  P0b rest openapi as anon: HTTP ${openapi.status}`)
-
-  const anon = await fetchT(`${URL}/rest/v1/conversations?select=id&limit=1`, { headers: authHeaders(null) })
+  const anon = await call('GET', '/conversations?select=id&limit=1', null)
   log('P1 anon select conversations', anon, await anon.text())
 
-  const a = await makeUserResilient('a')
-  const b = await makeUserResilient('b')
-  console.log(`A=${a.id}  B=${b.id}`)
+  const a = await makeUser('a')
+
+  // P2 — the HISTORICAL failing request shape: INSERT ... RETURNING
+  // (PostgREST `?select=id` + Prefer: return=representation).
+  const p2 = await call('POST', `/conversations?select=id`, a.jwt, { kind: 'direct', created_by: a.id }, 'return=representation')
+  log('P2 INSERT ?select=id (historic shape)', p2, await p2.text())
+
+  // P3 — the SHIPPED shape (PR #6 / bd4e48a): plain INSERT, no RETURNING.
+  const convId = crypto.randomUUID()
+  const p3 = await call('POST', '/conversations', a.jwt, { id: convId, kind: 'direct', created_by: a.id }, 'return=minimal')
+  log('P3 plain INSERT minimal (shipped shape)', p3, await p3.text())
+
+  if (p3.ok) {
+    // Members + read-back + message round-trip — the full client flow.
+    const p3m = await call('POST', '/conversation_members', a.jwt, [
+      { conversation_id: convId, user_id: a.id, role: 'owner' },
+    ], 'return=minimal')
+    log('P3m membership insert', p3m, await p3m.text())
+    const p3r = await call('GET', `/conversations?id=eq.${convId}&select=id`, a.jwt)
+    log('P3r creator reads own conversation', p3r, await p3r.text())
+  }
+
+  const verdict =
+    p2.status >= 400 && p3.ok
+      ? 'DIFFERENTIAL: representation-returning insert fails, plain insert OK → INSERT..RETURNING checked against SELECT policy before membership exists (root cause of the reported error)'
+      : p2.status >= 400 && !p3.ok
+        ? 'BOTH fail → conversations INSERT policy/with check (or trigger) rejects the row itself'
+        : 'BOTH succeed → failure is elsewhere (stale build/session or a later step)'
+  console.log(`  ⇒ ${verdict}`)
+  notice('P2/P3 VERDICT', verdict)
+
+  // P3b — impersonation: created_by pointing at someone else must not work.
+  const p3b = await call('POST', '/conversations', a.jwt, { id: crypto.randomUUID(), kind: 'direct', created_by: '00000000-0000-4000-8000-000000000000' }, 'return=minimal')
+  log('P3b impersonated created_by', p3b, await p3b.text())
+  notice('P3b VERDICT', p3b.status >= 400 ? 'impersonation rejected by policy ✓' : 'IMPERSATION ACCEPTED — policy broken!')
+
+  for (const [k, v] of Object.entries(probeResults)) notice(`r-${k}`, v)
+  console.log('PROBE complete.')
+}
+
+/* ═══ REGRESSION — required cases against the atomic RPCs ═════════════ */
+async function regression() {
+  console.log('\n════ REGRESSION (atomic RPC contract) ════')
+
+  const a = await makeUser('c')
+  const b = await makeUser('d')
+  console.log(`A=${a.id} B=${b.id}`)
   notice('test users', `A=${a.id} B=${b.id}`)
 
-  const p2 = await frontendCreateConversation(a.jwt, a.id)
-  log('P2 frontend request (POST ?select=id, return=representation, created_by=self)', p2.res, p2.body)
-
-  const p3 = await fetchT(`${URL}/rest/v1/conversations`, {
-    method: 'POST',
-    headers: authHeaders(a.jwt, { Prefer: 'return=minimal' }),
-    body: JSON.stringify({ kind: 'direct', created_by: a.id }),
-  })
-  log('P3 differential (NO ?select, return=minimal, same body)', p3.res, await p3.text())
-
-  const p4 = await fetchT(`${URL}/rest/v1/conversations`, {
-    method: 'POST',
-    headers: authHeaders(a.jwt, { Prefer: 'return=minimal' }),
-    body: JSON.stringify({ kind: 'direct', created_by: b.id }),
-  })
-  log('P4 impersonation (created_by=B, as A) — must be rejected', p4.res, await p4.text())
-
-  console.log('  JWT A:', redact(a.jwt), ' JWT B:', redact(b.jwt))
-  return { a, b }
-}
-
-/* ── the 10 regression cases ─────────────────────────────────────────── */
-const results = []
-function record(n, name, pass, detail = '') {
-  results.push({ n, name, pass })
-  console.log(`  ${pass ? 'PASS' : 'FAIL'}  ${n}. ${name}${detail ? ` — ${detail}` : ''}`)
-  notice(`R${n} ${pass ? 'PASS' : 'FAIL'}`, `${name} — ${detail}`)
-}
-
-async function rpc(jwt, fn, args) {
-  const res = await fetchT(`${URL}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: authHeaders(jwt),
-    body: JSON.stringify(args),
-  })
-  const body = await res.text()
-  return { res, body }
-}
-
-async function regression() {
-  console.log('\n════ REGRESSION — 10 cases ════')
-  const a = await makeUserResilient('c')
-  const b = await makeUserResilient('d')
-  let directId = null
-
-  // 1 — authenticated user creates a direct conversation
-  let r = await rpc(a.jwt, 'create_direct_conversation', { other_id: b.id })
-  let parsed = {}
-  try {
-    parsed = JSON.parse(r.body)
-  } catch {}
-  directId = typeof parsed === 'string' ? parsed : (parsed?.conversation_id ?? parsed?.id ?? null)
-  record(1, 'Authenticated user creates a direct conversation', r.res.ok && !!directId, `HTTP ${r.res.status} ${r.res.ok ? '' : r.body.slice(0, 160)}`)
-
-  // 2 — recipient is added as a member
-  if (directId) {
-    const members = await fetchT(`${URL}/rest/v1/conversation_members?select=user_id,role&conversation_id=eq.${directId}`, {
-      headers: authHeaders(a.jwt),
-    })
-    const rows = await members.json()
-    const ids = new Set((rows || []).map((x) => x.user_id))
-    record(2, 'Recipient added as member', ids.has(a.id) && ids.has(b.id), `${ids.size} members`)
-  } else record(2, 'Recipient added as member', false, 'no conversation')
-
-  // 3 — creator can read the conversation after membership
-  if (directId) {
-    const read = await fetchT(`${URL}/rest/v1/conversations?id=eq.${directId}&select=id`, { headers: authHeaders(a.jwt) })
-    const rows = await read.json()
-    record(3, 'Creator can read the conversation', read.ok && Array.isArray(rows) && rows.length === 1, `HTTP ${read.status}`)
-  } else record(3, 'Creator can read the conversation', false, 'no conversation')
-
-  // 4 — authenticated user creates a group
-  r = await rpc(a.jwt, 'create_group_conversation', { title: 'RLS regression group', description: 'suite', member_ids: [b.id] })
-  try {
-    parsed = JSON.parse(r.body)
-  } catch {}
-  const groupId = typeof parsed === 'string' ? parsed : (parsed?.conversation_id ?? parsed?.id ?? null)
-  record(4, 'Authenticated user creates a group', r.res.ok && !!groupId, `HTTP ${r.res.status} ${r.res.ok ? '' : r.body.slice(0, 160)}`)
-
-  // 5 — group owner and members added correctly
-  if (groupId) {
-    const members = await fetchT(`${URL}/rest/v1/conversation_members?select=user_id,role&conversation_id=eq.${groupId}`, {
-      headers: authHeaders(a.jwt),
-    })
-    const rows = await members.json()
-    const owner = (rows || []).find((x) => x.role === 'owner')
-    const ids = new Set((rows || []).map((x) => x.user_id))
-    record(5, 'Group owner + members added', owner?.user_id === a.id && ids.has(b.id), `${(rows || []).length} rows`)
-  } else record(5, 'Group owner + members added', false, 'no group')
-
-  // 6 — unauthenticated users cannot create conversations
-  r = await fetchT(`${URL}/rest/v1/conversations`, {
-    method: 'POST',
-    headers: authHeaders(null, { Prefer: 'return=minimal' }),
-    body: JSON.stringify({ kind: 'direct', created_by: a.id }),
-  })
-  record(6, 'Unauthenticated create rejected', !r.ok, `HTTP ${r.status}`)
-
-  // 7 — cannot impersonate another user via created_by
-  r = await fetchT(`${URL}/rest/v1/conversations`, {
-    method: 'POST',
-    headers: authHeaders(a.jwt, { Prefer: 'return=minimal' }),
-    body: JSON.stringify({ kind: 'direct', created_by: b.id }),
-  })
-  record(7, 'Impersonation via created_by rejected', !r.ok, `HTTP ${r.status}`)
-
-  // 8 — users cannot access conversations they do not belong to
-  let ok8 = true
-  let d8 = ''
-  if (directId) {
-    const read = await fetchT(`${URL}/rest/v1/conversations?id=eq.${directId}&select=id`, { headers: authHeaders(b.jwt) })
-    const rows = await read.json().catch(() => [])
-    const invisible = !(read.ok && Array.isArray(rows) && rows.length > 0)
-    const add = await fetchT(`${URL}/rest/v1/conversation_members`, {
+  const rpc = (name, args, jwt) =>
+    fetchT(`${URL}/rest/v1/rpc/${name}`, {
       method: 'POST',
-      headers: authHeaders(b.jwt, { Prefer: 'return=minimal' }),
-      body: JSON.stringify({ conversation_id: directId, user_id: b.id, role: 'owner' }),
+      headers: authHeaders(jwt ?? a.jwt),
+      body: JSON.stringify(args),
     })
-    ok8 = invisible && !add.ok
-    d8 = `stranger read ${read.status}/${(rows || []).length} rows, self-insert HTTP ${add.status}`
+
+  // Baseline row counts (preservation check).
+  const countOf = async (table, jwt) => {
+    const r = await call('GET', `/${table}?select=id`, jwt ?? a.jwt, undefined, 'count=exact')
+    const cr = r.headers.get('content-range') || ''
+    return Number((cr.split('/')[1] ?? '-1').trim())
   }
-  record(8, 'No access for non-members', ok8, d8)
+  const base = {
+    conversations: await countOf('conversations'),
+    conversation_members: await countOf('conversation_members'),
+    messages: await countOf('messages'),
+  }
+  console.log('  baseline counts:', JSON.stringify(base))
 
-  // 9 — duplicate direct chats handled safely
+  // 1 — authenticated direct creation works and is readable.
+  let directId = null
+  {
+    const r = await rpc('create_direct_conversation', { p_other: b.id })
+    const body = await r.text()
+    log('C1 create_direct_conversation', r, body)
+    try { directId = JSON.parse(body) } catch { /* error body */ }
+    record(1, 'Authenticated direct conversation creation', r.ok && typeof directId === 'string')
+  }
+
+  // 2 — recipient is a member (B can read the conversation).
   if (directId) {
-    const again = await rpc(a.jwt, 'create_direct_conversation', { other_id: b.id })
-    let second = null
-    try {
-      const p = JSON.parse(again.body)
-      second = typeof p === 'string' ? p : (p?.conversation_id ?? p?.id ?? null)
-    } catch {}
-    record(9, 'Duplicate direct chat returns same conversation', again.res.ok && second === directId, `first=${directId?.slice(0, 8)} second=${second?.slice(0, 8)}`)
-  } else record(9, 'Duplicate direct chat returns same conversation', false, 'no conversation')
+    const r = await call('GET', `/conversations?id=eq.${directId}&select=id`, b.jwt)
+    const body = await r.text()
+    log('C2 recipient read', r, body)
+    record(2, 'Recipient added as member (recipient can read)', r.ok && body.includes(directId))
+  } else record(2, 'Recipient added as member (recipient can read)', false, 'no conversation')
 
-  // 10 — failed membership creation leaves no orphaned conversation
-  const before = await fetchT(`${URL}/rest/v1/conversations?select=id`, { headers: authHeaders(a.jwt) })
-  const beforeRows = await before.json().catch(() => [])
-  const bad = await rpc(a.jwt, 'create_direct_conversation', { other_id: '00000000-0000-4000-8000-000000000000' })
-  const after = await fetchT(`${URL}/rest/v1/conversations?select=id`, { headers: authHeaders(a.jwt) })
-  const afterRows = await after.json().catch(() => [])
-  record(10, 'Failed creation leaves no orphan conversation', !bad.res.ok && (beforeRows || []).length === (afterRows || []).length, `bad call HTTP ${bad.res.status}, count ${(beforeRows || []).length}→${(afterRows || []).length}`)
+  // 3 — creator can read it after membership.
+  if (directId) {
+    const r = await call('GET', `/conversations?id=eq.${directId}&select=id`, a.jwt)
+    const body = await r.text()
+    record(3, 'Creator can read conversation after membership', r.ok && body.includes(directId), body)
+  } else record(3, 'Creator can read conversation after membership', false, 'no conversation')
 
-  const failed = results.filter((x) => !x.pass)
-  console.log(`\n════ ${results.length - failed.length}/${results.length} regression cases passed ════`)
-  if (failed.length && MODE !== 'probe') process.exit(1)
+  // 4 — authenticated group creation works.
+  let groupId = null
+  {
+    const r = await rpc('create_group_conversation', { p_title: 'RLS Group', p_description: 'regression', p_members: [b.id] })
+    const body = await r.text()
+    log('C4 create_group_conversation', r, body)
+    try { groupId = JSON.parse(body) } catch { /* error body */ }
+    record(4, 'Authenticated group conversation creation', r.ok && typeof groupId === 'string')
+  }
+
+  // 5 — owner + selected members added.
+  if (groupId) {
+    const r = await call('GET', `/conversation_members?conversation_id=eq.${groupId}&select=user_id,role`, a.jwt)
+    const body = await r.text()
+    log('C5 group members', r, body)
+    const okMembers = body.includes(a.id) && body.includes(b.id)
+    record(5, 'Group owner + selected members added', r.ok && okMembers, body)
+  } else record(5, 'Group owner + selected members added', false, 'no group')
+
+  // 6 — unauthenticated users cannot create.
+  {
+    const r = await rpc('create_direct_conversation', { p_other: b.id }, null)
+    const body = await r.text()
+    record(6, 'Unauthenticated users cannot create', r.status === 401 || r.status === 403 || r.status === 404 || !r.ok, `HTTP ${r.status} ${body.slice(0, 120)}`)
+  }
+
+  // 7 — impersonation via created_by is impossible.
+  {
+    const r = await call('POST', '/conversations', a.jwt, { id: crypto.randomUUID(), kind: 'direct', created_by: b.id }, 'return=minimal')
+    const body = await r.text()
+    record(7, 'Impersonation via created_by impossible', r.status >= 400, `HTTP ${r.status} ${body.slice(0, 140)}`)
+  }
+
+  // 8 — non-members cannot access conversations they don't belong to.
+  {
+    let cUser = null
+    try { cUser = await makeUser('e') } catch { /* quota */ }
+    if (cUser) {
+      const r = await call('GET', `/conversations?id=eq.${directId ?? groupId}&select=id`, cUser.jwt)
+      const body = await r.text()
+      record(8, 'Non-member cannot access others\' conversations', r.ok && body.trim() === '[]', body)
+    } else {
+      record(8, 'Non-member cannot access others\' conversations', false, 'BLOCKED: third account unavailable (email quota)')
+    }
+  }
+
+  // 9 — duplicate direct chats handled safely (idempotent re-open).
+  if (directId) {
+    const r = await rpc('create_direct_conversation', { p_other: b.id })
+    const body = await r.text()
+    let again = null
+    try { again = JSON.parse(body) } catch { /* error body */ }
+    record(9, 'Duplicate direct chats handled safely (same conversation returned)', r.ok && again === directId, `first=${directId} again=${again}`)
+  } else record(9, 'Duplicate direct chats handled safely (same conversation returned)', false, 'no conversation')
+
+  // 9b — concurrency race: two parallel creations for the same pair.
+  if (directId) {
+    const [r1, r2] = await Promise.all([
+      rpc('create_direct_conversation', { p_other: b.id }),
+      rpc('create_direct_conversation', { p_other: b.id }),
+    ])
+    const v1 = await r1.text(); const v2 = await r2.text()
+    let id1 = null; let id2 = null
+    try { id1 = JSON.parse(v1) } catch { /* */ }
+    try { id2 = JSON.parse(v2) } catch { /* */ }
+    record('9b', 'Concurrent duplicate-creation race yields one conversation', r1.ok && r2.ok && id1 === id2 && id1 === directId, `${id1} vs ${id2}`)
+  } else record('9b', 'Concurrent duplicate-creation race yields one conversation', false, 'no conversation')
+
+  // 10 — failed membership creation leaves no orphans.
+  {
+    const before = await countOf('conversations')
+    const bogus = '00000000-0000-4000-8000-00000000dead'
+    const r = await rpc('create_direct_conversation', { p_other: bogus })
+    const body = await r.text()
+    const after = await countOf('conversations')
+    record(10, 'Failed creation leaves no orphaned conversation rows', r.status >= 400 && before === after, `HTTP ${r.status} before=${before} after=${after} ${body.slice(0, 100)}`)
+  }
+
+  // Negative group validation.
+  {
+    const r1 = await rpc('create_group_conversation', { p_title: '   ', p_description: '', p_members: [] })
+    const r2 = await rpc('create_group_conversation', { p_title: 'Bad members', p_description: '', p_members: ['00000000-0000-4000-8000-00000000dead'] })
+    record('11', 'Group validation (empty name / unknown member rejected)', r1.status >= 400 && r2.status >= 400, `${r1.status} ${r2.status}`)
+  }
+
+  // Row-count preservation (creation adds only the expected rows; nothing lost).
+  {
+    const now = {
+      conversations: await countOf('conversations'),
+      conversation_members: await countOf('conversation_members'),
+      messages: await countOf('messages'),
+    }
+    const preserved = now.conversations >= base.conversations
+      && now.conversation_members >= base.conversation_members
+      && now.messages >= base.messages
+    record('12', 'No pre-existing rows lost (counts preserved)', preserved, `${JSON.stringify(base)} → ${JSON.stringify(now)}`)
+  }
+
+  console.log('REGRESSION complete.')
 }
 
-try {
-  if (MODE !== 'regression') await probe()
-  if (MODE !== 'probe') await regression()
-} catch (err) {
+main().catch((err) => {
   console.error('E2E crashed:', err.message)
-  notice('E2E crashed', err.message)
+  notice('E2E crashed', redact(err.message))
   flushSummary()
   process.exit(1)
-}
+})
