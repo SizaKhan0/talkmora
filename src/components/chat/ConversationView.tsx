@@ -23,10 +23,9 @@ interface ConversationViewProps {
   autoTranslate: boolean
   onToggleAutoTranslate: (value: boolean) => void
   onSend: (text: string) => void
-  onVoiceMessage: () => void
+  onVoiceMessage: (file: File) => void
+  onAttachment: (file: File) => void
   onBack: () => void
-  /** True when messages come from the live database. */
-  live?: boolean
   className?: string
 }
 
@@ -37,8 +36,8 @@ export function ConversationView({
   onToggleAutoTranslate,
   onSend,
   onVoiceMessage,
+  onAttachment,
   onBack,
-  live = false,
   className,
 }: ConversationViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -157,14 +156,7 @@ export function ConversationView({
         placeholder={`Message ${conversation.name}...`}
         onSend={onSend}
         onVoiceMessage={onVoiceMessage}
-        onAttach={() =>
-          showToast(
-            'Attachments are coming soon',
-            live
-              ? 'File sharing arrives with media storage in a later batch — nothing is uploaded from here.'
-              : 'File sharing will use media storage in a later batch. Voice and image messages shown here are demo samples.',
-          )
-        }
+        onAttach={onAttachment}
       />
     </div>
   )
@@ -266,8 +258,6 @@ function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: Reac
     </button>
   )
 }
-
-/* ── Helpers ──────────────────────────────────────────────────────────── */
 
 const GROUP_SENDERS: Record<string, string> = {
   c1: 'Ayesha Rahman',

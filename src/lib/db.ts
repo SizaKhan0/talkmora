@@ -221,7 +221,15 @@ function toChatMessage(row: MessageRow, meId: string, names: Map<string, PersonS
     senderName: mine ? undefined : (person?.displayName ?? 'Member'),
     text: hasMedia && !row.body ? '📎 Attachment' : row.body,
     time: formatClock(row.created_at),
-    type: row.message_type === 'voice' ? 'voice' : 'text',
+    type:
+      row.message_type === 'voice'
+        ? 'voice'
+        : row.message_type === 'image'
+          ? 'image'
+          : row.message_type === 'file'
+            ? 'file'
+            : 'text',
+    mediaName: hasMedia ? row.body || 'Attachment' : undefined,
     status: mine ? 'sent' : undefined,
   }
 }
@@ -244,7 +252,17 @@ export async function fetchMessages(
     const ids = Array.from(new Set(messageRows.map((row) => row.sender_id).filter((id) => id !== meId)))
     const people = await fetchPeopleByIds(ids)
     const names = people.ok ? people.data : new Map<string, PersonSummary>()
-    return ok(messageRows.map((row) => toChatMessage(row, meId, names)))
+    const messages = await Promise.all(
+      messageRows.map(async (row) => {
+        const message = toChatMessage(row, meId, names)
+        if (!row.media_path) return message
+        const { data } = await supabase!.storage
+          .from('chat-media')
+          .createSignedUrl(row.media_path, 60 * 60)
+        return { ...message, mediaUrl: data?.signedUrl }
+      }),
+    )
+    return ok(messages)
   } catch (error) {
     return fail(error instanceof Error ? error.message : 'Unexpected error')
   }
@@ -266,6 +284,75 @@ export async function sendMessage(
     return ok(toChatMessage(data as MessageRow, meId, new Map()))
   } catch (error) {
     return fail(error instanceof Error ? error.message : 'Unexpected error')
+  }
+}
+
+const CHAT_MEDIA_BUCKET = 'chat-media'
+const CHAT_MEDIA_MAX_BYTES = 50 * 1024 * 1024
+const CHAT_MEDIA_TYPES = new Set([
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/webm', 'audio/wav',
+  'video/mp4', 'video/webm', 'application/pdf', 'text/plain',
+])
+
+/** Upload a private attachment and create its message row as the signed-in member. */
+export async function sendAttachment(
+  conversationId: string,
+  meId: string,
+  file: File,
+  messageTypeOverride?: 'voice',
+): Promise<Result<ChatMessage>> {
+  if (!guard()) return fail('Supabase is not configured.')
+  if (!file.type || !CHAT_MEDIA_TYPES.has(file.type)) {
+    return fail('This file type is not supported.')
+  }
+  if (file.size <= 0 || file.size > CHAT_MEDIA_MAX_BYTES) {
+    return fail('Choose a file smaller than 50 MB.')
+  }
+
+  const safeName = file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-120) || 'attachment'
+  const objectPath = `${conversationId}/${meId}/${crypto.randomUUID()}-${safeName}`
+  const messageType = messageTypeOverride ?? (file.type.startsWith('image/') ? 'image' : 'file')
+  let uploaded = false
+
+  try {
+    const { error: uploadError } = await supabase!.storage
+      .from(CHAT_MEDIA_BUCKET)
+      .upload(objectPath, file, {
+        cacheControl: '3600',
+        contentType: file.type,
+        upsert: false,
+      })
+    if (uploadError) return fail(uploadError.message)
+    uploaded = true
+
+    const { data, error } = await supabase!
+      .from('messages')
+      .insert({
+        conversation_id: conversationId,
+        sender_id: meId,
+        message_type: messageType,
+        body: file.name,
+        media_path: objectPath,
+      })
+      .select(MESSAGE_COLUMNS)
+      .single()
+
+    if (error) {
+      await supabase!.storage.from(CHAT_MEDIA_BUCKET).remove([objectPath])
+      return fail(error.message)
+    }
+
+    const message = toChatMessage(data as MessageRow, meId, new Map())
+    const { data: signed } = await supabase!.storage
+      .from(CHAT_MEDIA_BUCKET)
+      .createSignedUrl(objectPath, 60 * 60)
+    return ok({ ...message, mediaUrl: signed?.signedUrl, mediaName: file.name, mediaMimeType: file.type })
+  } catch (error) {
+    if (uploaded) {
+      await supabase!.storage.from(CHAT_MEDIA_BUCKET).remove([objectPath])
+    }
+    return fail(error instanceof Error ? error.message : 'Unexpected upload error')
   }
 }
 
@@ -424,7 +511,7 @@ export async function findDirectConversation(
   }
 }
 
-/** Map RPC error codes to friendly, non-leaky messages. */
+/** Open (or create) a direct conversation with another user. */
 function chatCreationError(message: string): string {
   if (message.includes('not_authenticated')) return 'Your session has expired. Please sign in again.'
   if (message.includes('invalid_recipient')) return 'You cannot start a conversation with yourself.'
@@ -434,13 +521,6 @@ function chatCreationError(message: string): string {
   return message
 }
 
-/** Open (or create) a direct conversation with another user.
- *
- *  Runs the atomic `create_direct_conversation` RPC (SECURITY DEFINER, one
- *  transaction): the server derives the creator from auth.uid(), rejects
- *  self-chat and unknown recipients, serializes concurrent creation per user
- *  pair (no duplicate direct chats) and never returns rows through the
- *  membership SELECT policy before membership exists. */
 export async function ensureDirectConversation(
   _meId: string,
   otherId: string,
@@ -463,12 +543,7 @@ export async function ensureDirectConversation(
   }
 }
 
-/** Create a group conversation with the given member ids (owner = meId).
- *
- *  Runs the atomic `create_group_conversation` RPC (SECURITY DEFINER, one
- *  transaction) with the same guarantees as direct creation: server-side
- *  identity, validated/de-duplicated members, duplicate-safe membership and
- *  rollback of every row if any step fails. */
+/** Create a group conversation with the given member ids (owner = meId). */
 export async function createGroupConversation(
   _meId: string,
   title: string,

@@ -12,6 +12,7 @@ import {
   fetchConversations,
   fetchMessages,
   sendMessage,
+  sendAttachment,
 } from '../lib/db'
 import { ChatList } from '../components/chat/ChatList'
 import { ConversationView } from '../components/chat/ConversationView'
@@ -217,26 +218,58 @@ export function Chats() {
     }))
   }
 
-  function handleVoiceMessage() {
-    if (live) {
-      showToast(
-        'Voice messages are not connected yet',
-        'Real voice notes need audio storage (a later batch) — nothing is saved to your account from here.',
-      )
+  async function handleVoiceMessage(file: File) {
+    if (live && user && selectedId) {
+      const result = await sendAttachment(selectedId, user.id, file, 'voice')
+      if (!result.ok) {
+        showToast('Voice message not sent', result.message)
+        return
+      }
+      const message = result.data
+      updateSelected((conversation) => ({
+        ...conversation,
+        preview: '🎤 Voice message',
+        time: message.time,
+        messages: [...conversation.messages, message],
+      }))
       return
     }
+
+    const localUrl = URL.createObjectURL(file)
     const message: ChatMessage = {
       id: `local-${Date.now()}`,
       senderId: 'me',
       text: '',
       time: new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
       type: 'voice',
-      voiceDuration: '0:04',
+      mediaUrl: localUrl,
+      mediaName: file.name,
+      mediaMimeType: file.type,
       status: 'sent',
     }
     updateSelected((conversation) => ({
       ...conversation,
       preview: '🎤 Voice message',
+      time: message.time,
+      messages: [...conversation.messages, message],
+    }))
+  }
+
+  async function handleAttachment(file: File) {
+    if (!live || !user) {
+      showToast('Sign in to share files', 'Real file sharing is available in a signed-in conversation.')
+      return
+    }
+    if (!selectedId) return
+    const result = await sendAttachment(selectedId, user.id, file)
+    if (!result.ok) {
+      showToast('Attachment not sent', result.message)
+      return
+    }
+    const message = result.data
+    updateSelected((conversation) => ({
+      ...conversation,
+      preview: message.type === 'image' ? '📷 Photo' : `📎 ${file.name}`,
       time: message.time,
       messages: [...conversation.messages, message],
     }))
@@ -267,7 +300,6 @@ export function Chats() {
           search={search}
           onSearchChange={setSearch}
           onNewChat={() => setNewChatOpen(true)}
-          live={live}
           loading={loading && live}
           emptyHint={
             live
@@ -291,8 +323,8 @@ export function Chats() {
           }
           onSend={handleSend}
           onVoiceMessage={handleVoiceMessage}
+          onAttachment={handleAttachment}
           onBack={() => setMobilePane('list')}
-          live={live}
         />
       </div>
 
