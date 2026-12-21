@@ -536,8 +536,26 @@ export async function ensureDirectConversation(
     const { data, error } = await supabase!.rpc('create_direct_conversation', {
       p_other: otherId,
     })
-    if (error) return fail(chatCreationError(error.message))
-    return ok(data as string)
+    if (!error) return ok(data as string)
+    if (!/PGRST202|Could not find the function/i.test(error.message)) {
+      return fail(chatCreationError(error.message))
+    }
+    // TEMPORARY fallback (client flow shipped by PR #6/bd4e48a) for databases
+    // where migration 20261221000000 is not applied yet. Remove once applied.
+    const existing = await findDirectConversation(actorId, otherId)
+    if (!existing.ok) return existing
+    if (existing.data) return ok(existing.data)
+    const conversationId = crypto.randomUUID()
+    const { error: insError } = await supabase!
+      .from('conversations')
+      .insert({ id: conversationId, kind: 'direct', created_by: actorId })
+    if (insError) return fail(insError.message)
+    const { error: memberError } = await supabase!.from('conversation_members').insert([
+      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
+      { conversation_id: conversationId, user_id: otherId, role: 'member' },
+    ])
+    if (memberError) return fail(memberError.message)
+    return ok(conversationId)
   } catch (error) {
     return fail(error instanceof Error ? error.message : 'Unexpected error')
   }
@@ -562,8 +580,28 @@ export async function createGroupConversation(
       p_description: description,
       p_members: memberIds.filter((userId) => userId !== actorId),
     })
-    if (error) return fail(chatCreationError(error.message))
-    return ok(data as string)
+    if (!error) return ok(data as string)
+    if (!/PGRST202|Could not find the function/i.test(error.message)) {
+      return fail(chatCreationError(error.message))
+    }
+    // TEMPORARY fallback (client flow shipped by PR #6/bd4e48a) for databases
+    // where migration 20261221000000 is not applied yet. Remove once applied.
+    const conversationId = crypto.randomUUID()
+    const { error: insError } = await supabase!
+      .from('conversations')
+      .insert({ id: conversationId, kind: 'group', title, created_by: actorId })
+    if (insError) return fail(insError.message)
+    const { error: groupError } = await supabase!
+      .from('groups')
+      .insert({ conversation_id: conversationId, description: description || null })
+    if (groupError) return fail(groupError.message)
+    const rows = [
+      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
+      ...memberIds.filter((userId) => userId !== actorId).map((userId) => ({ conversation_id: conversationId, user_id: userId, role: 'member' })),
+    ]
+    const { error: memberError } = await supabase!.from('conversation_members').insert(rows)
+    if (memberError) return fail(memberError.message)
+    return ok(conversationId)
   } catch (error) {
     return fail(error instanceof Error ? error.message : 'Unexpected error')
   }
