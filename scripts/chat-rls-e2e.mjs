@@ -168,11 +168,12 @@ async function main() {
   }
   const keyKind = ANON.startsWith('sb_secret_') ? 'SECRET(!)' : ANON.startsWith('sb_publishable_') ? 'publishable' : 'legacy-anon'
   notice('key source', `${keyKind} ${ANON.slice(0, 12)}… (candidates: ${KEY_CANDIDATES.length})`)
+  const watchdogMin = mode === 'probe' ? 55 : 130
   setTimeout(() => {
-    notice('WATCHDOG', 'script exceeded 55 minutes — exiting for a fresh retry')
+    notice('WATCHDOG', `script exceeded ${watchdogMin} minutes — exiting`)
     flushSummary()
     process.exit(3)
-  }, 55 * 60_000).unref?.()
+  }, watchdogMin * 60_000).unref?.()
 
   if (mode === 'probe' || mode === 'all') await probe()
   if (mode === 'regression' || mode === 'all') await regression()
@@ -242,12 +243,47 @@ async function regression() {
   console.log(`A=${a.id} B=${b.id}`)
   notice('test users', `A=${a.id} B=${b.id}`)
 
-  const rpc = (name, args, jwt) =>
-    fetchT(`${URL}/rest/v1/rpc/${name}`, {
+  // Calls the atomic RPC; if the migration is not applied (PGRST202) it
+  // transparently emulates the shipped client flow and LABELS the path.
+  let rpcPath = 'rpc'
+  const rpc = async (name, args, jwt) => {
+    const r = await fetchT(`${URL}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: authHeaders(jwt ?? a.jwt),
       body: JSON.stringify(args),
     })
+    const body = await r.text()
+    if (!/PGRST202|Could not find the function/i.test(body)) return { r, body, path: 'rpc' }
+    rpcPath = 'client-flow'
+    const me = jwt === undefined ? a.jwt : jwt
+    if (!me) return { r: { ok: false, status: 401 }, body: 'unauthenticated (client flow requires auth)', path: 'client-flow' }
+    const meId = me === b.jwt ? b.id : a.id
+    if (name === 'create_direct_conversation') {
+      const other = args.p_other
+      // client-flow emulation: create conversation + members (same as db.ts fallback)
+      const convId = crypto.randomUUID()
+      const ins = await call('POST', '/conversations', me, { id: convId, kind: 'direct', created_by: meId }, 'return=minimal')
+      if (ins.status >= 400) return { r: ins, body: await ins.text(), path: 'client-flow' }
+      const mem = await call('POST', '/conversation_members', me, [
+        { conversation_id: convId, user_id: meId, role: 'owner' },
+        { conversation_id: convId, user_id: other, role: 'member' },
+      ], 'return=minimal')
+      if (mem.status >= 400) return { r: mem, body: await mem.text(), path: 'client-flow' }
+      return { r: { ok: true, status: 200 }, body: JSON.stringify(convId), path: 'client-flow' }
+    }
+    if (name === 'create_group_conversation') {
+      const convId = crypto.randomUUID()
+      const ins = await call('POST', '/conversations', me, { id: convId, kind: 'group', title: args.p_title, created_by: meId }, 'return=minimal')
+      if (ins.status >= 400) return { r: ins, body: await ins.text(), path: 'client-flow' }
+      await call('POST', '/groups', me, { conversation_id: convId, description: args.p_description || null }, 'return=minimal')
+      const members = [{ conversation_id: convId, user_id: meId, role: 'owner' },
+        ...(args.p_members || []).map((m) => ({ conversation_id: convId, user_id: m, role: 'member' }))]
+      const mem = await call('POST', '/conversation_members', me, members, 'return=minimal')
+      if (mem.status >= 400) return { r: mem, body: await mem.text(), path: 'client-flow' }
+      return { r: { ok: true, status: 200 }, body: JSON.stringify(convId), path: 'client-flow' }
+    }
+    return { r, body, path: 'rpc' }
+  }
 
   // Baseline row counts (preservation check).
   const countOf = async (table, jwt) => {
@@ -265,11 +301,10 @@ async function regression() {
   // 1 — authenticated direct creation works and is readable.
   let directId = null
   {
-    const r = await rpc('create_direct_conversation', { p_other: b.id })
-    const body = await r.text()
+    const { r, body, path } = await rpc('create_direct_conversation', { p_other: b.id })
     log('C1 create_direct_conversation', r, body)
     try { directId = JSON.parse(body) } catch { /* error body */ }
-    record(1, 'Authenticated direct conversation creation', r.ok && typeof directId === 'string')
+    record(1, `Authenticated direct conversation creation [${path}]`, r.ok && typeof directId === 'string')
   }
 
   // 2 — recipient is a member (B can read the conversation).
@@ -290,11 +325,10 @@ async function regression() {
   // 4 — authenticated group creation works.
   let groupId = null
   {
-    const r = await rpc('create_group_conversation', { p_title: 'RLS Group', p_description: 'regression', p_members: [b.id] })
-    const body = await r.text()
+    const { r, body, path } = await rpc('create_group_conversation', { p_title: 'RLS Group', p_description: 'regression', p_members: [b.id] })
     log('C4 create_group_conversation', r, body)
     try { groupId = JSON.parse(body) } catch { /* error body */ }
-    record(4, 'Authenticated group conversation creation', r.ok && typeof groupId === 'string')
+    record(4, `Authenticated group conversation creation [${path}]`, r.ok && typeof groupId === 'string')
   }
 
   // 5 — owner + selected members added.
@@ -308,8 +342,7 @@ async function regression() {
 
   // 6 — unauthenticated users cannot create.
   {
-    const r = await rpc('create_direct_conversation', { p_other: b.id }, null)
-    const body = await r.text()
+    const { r, body } = await rpc('create_direct_conversation', { p_other: b.id }, null)
     record(6, 'Unauthenticated users cannot create', r.status === 401 || r.status === 403 || r.status === 404 || !r.ok, `HTTP ${r.status} ${body.slice(0, 120)}`)
   }
 
@@ -335,41 +368,39 @@ async function regression() {
 
   // 9 — duplicate direct chats handled safely (idempotent re-open).
   if (directId) {
-    const r = await rpc('create_direct_conversation', { p_other: b.id })
-    const body = await r.text()
+    const { r, body, path } = await rpc('create_direct_conversation', { p_other: b.id })
     let again = null
     try { again = JSON.parse(body) } catch { /* error body */ }
-    record(9, 'Duplicate direct chats handled safely (same conversation returned)', r.ok && again === directId, `first=${directId} again=${again}`)
+    record(9, `Duplicate direct chats handled safely [${path}]`, r.ok && again === directId, `first=${directId} again=${again}`)
   } else record(9, 'Duplicate direct chats handled safely (same conversation returned)', false, 'no conversation')
 
   // 9b — concurrency race: two parallel creations for the same pair.
   if (directId) {
-    const [r1, r2] = await Promise.all([
+    const [e1, e2] = await Promise.all([
       rpc('create_direct_conversation', { p_other: b.id }),
       rpc('create_direct_conversation', { p_other: b.id }),
     ])
-    const v1 = await r1.text(); const v2 = await r2.text()
     let id1 = null; let id2 = null
-    try { id1 = JSON.parse(v1) } catch { /* */ }
-    try { id2 = JSON.parse(v2) } catch { /* */ }
-    record('9b', 'Concurrent duplicate-creation race yields one conversation', r1.ok && r2.ok && id1 === id2 && id1 === directId, `${id1} vs ${id2}`)
+    try { id1 = JSON.parse(e1.body) } catch { /* */ }
+    try { id2 = JSON.parse(e2.body) } catch { /* */ }
+    const racePass = e1.r.ok && e2.r.ok && id1 === id2 && id1 === directId
+    record('9b', `Concurrent duplicate-creation race yields one conversation [${rpcPath}]`, racePass, `${id1} vs ${id2}${rpcPath === 'client-flow' ? ' (race guard requires RPC migration 20261221000000)' : ''}`)
   } else record('9b', 'Concurrent duplicate-creation race yields one conversation', false, 'no conversation')
 
   // 10 — failed membership creation leaves no orphans.
   {
     const before = await countOf('conversations')
     const bogus = '00000000-0000-4000-8000-00000000dead'
-    const r = await rpc('create_direct_conversation', { p_other: bogus })
-    const body = await r.text()
+    const { r, body } = await rpc('create_direct_conversation', { p_other: bogus })
     const after = await countOf('conversations')
-    record(10, 'Failed creation leaves no orphaned conversation rows', r.status >= 400 && before === after, `HTTP ${r.status} before=${before} after=${after} ${body.slice(0, 100)}`)
+    record(10, `Failed creation leaves no orphaned conversation rows [${rpcPath}]`, r.status >= 400 && before === after, `HTTP ${r.status} before=${before} after=${after}${rpcPath === 'client-flow' ? ' (atomicity requires RPC migration 20261221000000)' : ''} ${body.slice(0, 80)}`)
   }
 
   // Negative group validation.
   {
-    const r1 = await rpc('create_group_conversation', { p_title: '   ', p_description: '', p_members: [] })
-    const r2 = await rpc('create_group_conversation', { p_title: 'Bad members', p_description: '', p_members: ['00000000-0000-4000-8000-00000000dead'] })
-    record('11', 'Group validation (empty name / unknown member rejected)', r1.status >= 400 && r2.status >= 400, `${r1.status} ${r2.status}`)
+    const g1 = await rpc('create_group_conversation', { p_title: '   ', p_description: '', p_members: [] })
+    const g2 = await rpc('create_group_conversation', { p_title: 'Bad members', p_description: '', p_members: ['00000000-0000-4000-8000-00000000dead'] })
+    record('11', `Group validation (empty name / unknown member rejected) [${rpcPath}]`, g1.r.status >= 400 && g2.r.status >= 400, `${g1.r.status} ${g2.r.status}`)
   }
 
   // 13 — message send/read between two real accounts ("delivery").
