@@ -426,23 +426,30 @@ export async function findDirectConversation(
 
 /** Open (or create) a direct conversation with another user. */
 export async function ensureDirectConversation(
-  meId: string,
+  _meId: string,
   otherId: string,
 ): Promise<Result<string>> {
-  const existing = await findDirectConversation(meId, otherId)
-  if (!existing.ok) return existing
-  if (existing.data) return ok(existing.data)
   if (!guard()) return fail('Supabase is not configured.')
   try {
-    const { data: conv, error } = await supabase!
+    // Use the authenticated session as the RLS actor; never trust a stale UI id.
+    const { data: authData, error: authError } = await supabase!.auth.getUser()
+    const actorId = authData.user?.id
+    if (authError || !actorId) return fail('Your session has expired. Please sign in again.')
+    if (actorId === otherId) return fail('You cannot start a conversation with yourself.')
+
+    const existing = await findDirectConversation(actorId, otherId)
+    if (!existing.ok) return existing
+    if (existing.data) return ok(existing.data)
+
+    // Avoid INSERT ... RETURNING: the creator is not a member until the next
+    // statement, so the conversations SELECT policy correctly hides the row.
+    const conversationId = crypto.randomUUID()
+    const { error } = await supabase!
       .from('conversations')
-      .insert({ kind: 'direct', created_by: meId })
-      .select('id')
-      .single()
+      .insert({ id: conversationId, kind: 'direct', created_by: actorId })
     if (error) return fail(error.message)
-    const conversationId = conv.id as string
     const { error: memberError } = await supabase!.from('conversation_members').insert([
-      { conversation_id: conversationId, user_id: meId, role: 'owner' },
+      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
       { conversation_id: conversationId, user_id: otherId, role: 'member' },
     ])
     if (memberError) return fail(memberError.message)
@@ -454,27 +461,30 @@ export async function ensureDirectConversation(
 
 /** Create a group conversation with the given member ids (owner = meId). */
 export async function createGroupConversation(
-  meId: string,
+  _meId: string,
   title: string,
   description: string,
   memberIds: string[],
 ): Promise<Result<string>> {
   if (!guard()) return fail('Supabase is not configured.')
   try {
-    const { data: conv, error } = await supabase!
+    const { data: authData, error: authError } = await supabase!.auth.getUser()
+    const actorId = authData.user?.id
+    if (authError || !actorId) return fail('Your session has expired. Please sign in again.')
+
+    // Insert without RETURNING; membership grants subsequent SELECT access.
+    const conversationId = crypto.randomUUID()
+    const { error } = await supabase!
       .from('conversations')
-      .insert({ kind: 'group', title, created_by: meId })
-      .select('id')
-      .single()
+      .insert({ id: conversationId, kind: 'group', title, created_by: actorId })
     if (error) return fail(error.message)
-    const conversationId = conv.id as string
     const { error: groupError } = await supabase!
       .from('groups')
       .insert({ conversation_id: conversationId, description: description || null })
     if (groupError) return fail(groupError.message)
     const rows = [
-      { conversation_id: conversationId, user_id: meId, role: 'owner' },
-      ...memberIds.map((userId) => ({ conversation_id: conversationId, user_id: userId, role: 'member' })),
+      { conversation_id: conversationId, user_id: actorId, role: 'owner' },
+      ...memberIds.filter((userId) => userId !== actorId).map((userId) => ({ conversation_id: conversationId, user_id: userId, role: 'member' })),
     ]
     const { error: memberError } = await supabase!.from('conversation_members').insert(rows)
     if (memberError) return fail(memberError.message)
